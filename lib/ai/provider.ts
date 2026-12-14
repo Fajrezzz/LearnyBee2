@@ -61,6 +61,13 @@ export function geminiModelCandidates(): string[] {
   return [GEMINI_DEFAULT_MODEL, ...GEMINI_FALLBACK_MODELS];
 }
 
+const OPENAI_FALLBACK_MODELS = ['gpt-4o-mini', 'gpt-4o'];
+
+export function openaiModelCandidates(): string[] {
+  const base = process.env.AI_MODEL ?? OPENAI_FALLBACK_MODELS[0];
+  return process.env.AI_MODEL ? [base, ...OPENAI_FALLBACK_MODELS.filter((m) => m !== base)] : OPENAI_FALLBACK_MODELS;
+}
+
 export function modeInfo() {
   const provider = activeProvider();
   if (!provider) {
@@ -80,11 +87,12 @@ export async function callChat(
   const model = configuredModel();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), opts.timeoutMs ?? 45000);
+  // Catatan: batas waktu di atas mencakup semua percobaan fallback/retry.
   try {
     const result =
       provider === 'gemini'
         ? await callGemini({ messages, models: geminiModelCandidates(), opts, signal: controller.signal })
-        : await callOpenAiCompatible({ messages, model, opts, signal: controller.signal });
+        : await callOpenAiCompatible({ messages, model, opts, signal: controller.signal, modelCandidates: provider === 'openai' ? openaiModelCandidates() : undefined });
     return result;
   } catch (error) {
     return {
@@ -96,6 +104,22 @@ export async function callChat(
     clearTimeout(timeout);
   }
 }
+
+/**
+ * Kode status HTTP yang berarti "coba lagi nanti" — model kelebihan beban
+ * (503/500), permintaan dibatasi sementara (429), atau habis kuota gratis
+ * per menit/hari. Untuk error ini kita coba model gratis lain lalu mengulang
+ * sekali, bukan langsung menyerah.
+ */
+function isTransientFailure(message: string): boolean {
+  return /\((503|500|502|504|429)\)/.test(message) || /high demand|overloaded|try again|resource[_ ]?exhausted|quota|rate limit|unavailable/i.test(message);
+}
+
+function isModelUnavailable(message: string): boolean {
+  return /model/i.test(message) && /(not found|not supported|tidak ditemukan|404|is not found|unknown name|not available|deprecated|no longer)/i.test(message);
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function callGemini({
   messages,
@@ -109,20 +133,42 @@ async function callGemini({
   signal: AbortSignal;
 }): Promise<AiResult<string>> {
   let last: AiResult<string> = { ok: false, reason: 'error', message: 'Tidak ada model Gemini yang tersedia.' };
-  for (const model of models) {
-    const attempt = await callGeminiModel({ messages, model, opts, signal });
-    if (attempt.ok) return attempt;
-    last = attempt;
-    // Hanya lanjut ke model berikutnya bila model tidak dikenal/tidak tersedia.
-    // Error lain (kuota, kunci salah, jaringan) langsung dikembalikan.
-    if (!isModelUnavailable(attempt)) return attempt;
+  // Dua putaran: putaran pertama mencoba semua kandidat model; bila semuanya
+  // hanya gagal sementara (503/429), beri jeda sebentar lalu putaran kedua.
+  for (let round = 0; round < 2; round += 1) {
+    let sawTransient = false;
+    for (const model of models) {
+      if (signal.aborted) return last;
+      const attempt = await callGeminiModel({ messages, model, opts, signal });
+      if (attempt.ok) return attempt;
+      last = attempt;
+      if (isModelUnavailable(attempt.message) || isTransientFailure(attempt.message)) {
+        sawTransient = true;
+        continue; // coba model berikutnya
+      }
+      return attempt; // error non-sementara (kunci salah, permintaan tidak valid, dll.)
+    }
+    if (!sawTransient) break;
+    if (round === 0) {
+      await sleep(900);
+      continue;
+    }
   }
   return last;
 }
 
-function isModelUnavailable(result: AiResult<string>): boolean {
-  if (result.ok) return false;
-  return /model/i.test(result.message) && /(not found|not supported|tidak ditemukan|404|is not found|unknown name|not available|deprecated|no longer)/i.test(result.message);
+function describeGeminiError(status: number, text: string): string {
+  const compact = text.replace(/\s+/g, ' ').trim().slice(0, 240);
+  if (status === 503 || status === 500 || status === 502 || status === 504) {
+    return `Server Gemini sedang sibuk (${status}) — ini gangguan sementara dari Google, bukan kesalahan aplikasi. ${compact}`;
+  }
+  if (status === 429) {
+    return `Kuota gratis Gemini sedang penuh atau terlalu banyak permintaan (429). Tunggu sebentar lalu coba lagi. ${compact}`;
+  }
+  if (status === 400 || status === 401 || status === 403) {
+    return `Permintaan ditolak Gemini (${status}) — periksa kunci API atau format permintaan. ${compact}`;
+  }
+  return `Gemini menolak permintaan (${status}). ${compact}`;
 }
 
 async function callGeminiModel({
@@ -169,7 +215,7 @@ async function callGeminiModel({
     return {
       ok: false,
       reason: 'error',
-      message: `Gemini menolak permintaan (${response.status}). ${text.slice(0, 180)}`,
+      message: describeGeminiError(response.status, text),
     };
   }
   const json = (await response.json()) as {
@@ -189,36 +235,58 @@ async function callOpenAiCompatible({
   model,
   opts,
   signal,
+  modelCandidates,
 }: {
   messages: ChatMessage[];
   model: string;
   opts: { json?: boolean; temperature?: number; maxTokens?: number };
   signal: AbortSignal;
+  modelCandidates?: string[];
 }): Promise<AiResult<string>> {
   const key = openaiKey();
   const base = (process.env.AI_BASE_URL ?? 'https://api.openai.com/v1').replace(/\/$/, '');
-  const response = await fetch(`${base}/chat/completions`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-    body: JSON.stringify({
-      model,
-      messages,
-      temperature: opts.temperature ?? 0.4,
-      max_tokens: opts.maxTokens ?? 1200,
-      ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
-    }),
-    signal,
-  });
-  if (!response.ok) {
-    const body = await response.text();
-    return {
-      ok: false,
-      reason: 'error',
-      message: `Provider AI menolak permintaan (${response.status}). ${body.slice(0, 180)}`,
-    };
+  const candidates = Array.from(new Set([model, ...(modelCandidates ?? [])]));
+  let last: AiResult<string> = { ok: false, reason: 'error', message: 'Tidak ada model AI yang tersedia.' };
+  for (const candidate of candidates) {
+    for (let attemptNo = 0; attemptNo < 2; attemptNo += 1) {
+      if (signal.aborted) return last;
+      const response = await fetch(`${base}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model: candidate,
+          messages,
+          temperature: opts.temperature ?? 0.4,
+          max_tokens: opts.maxTokens ?? 1200,
+          ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
+        }),
+        signal,
+      });
+      if (!response.ok) {
+        const body = await response.text();
+        const failure: AiResult<string> = {
+          ok: false,
+          reason: 'error',
+          message: `Provider AI menolak permintaan (${response.status}). ${body.slice(0, 180)}`,
+        };
+        last = failure;
+        if (isModelUnavailable(failure.message) || isTransientFailure(failure.message)) {
+          if (isTransientFailure(failure.message) && attemptNo === 0) {
+            await sleep(900);
+            continue; // ulangi model yang sama sekali
+          }
+          break; // pindah ke model berikutnya
+        }
+        return failure;
+      }
+      const json = (await response.json()) as { choices?: { message?: { content?: string } }[] };
+      const content = json.choices?.[0]?.message?.content ?? '';
+      if (!content.trim()) {
+        last = { ok: false, reason: 'error', message: 'Provider AI mengembalikan respons kosong.' };
+        break;
+      }
+      return { ok: true, data: content, model: candidate };
+    }
   }
-  const json = (await response.json()) as { choices?: { message?: { content?: string } }[] };
-  const content = json.choices?.[0]?.message?.content ?? '';
-  if (!content.trim()) return { ok: false, reason: 'error', message: 'Provider AI mengembalikan respons kosong.' };
-  return { ok: true, data: content, model };
+  return last;
 }
