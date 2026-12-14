@@ -44,6 +44,11 @@ export function ModeChooser({
   ];
 
   async function commit(mode: Mode) {
+    if (currentMode && currentMode !== mode && !isSwitch) {
+      setConfirmOpen(false);
+      setError('Perpindahan mode hanya dapat dilakukan dari halaman Pengaturan dengan dialog konfirmasi.');
+      return;
+    }
     setSaving(true);
     setError(null);
     const supabase = createClient();

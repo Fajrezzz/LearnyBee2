@@ -64,7 +64,9 @@ export function LoginForm() {
       } else {
         sessionStorage.removeItem('lb_no_persist');
       }
-      router.push(next && next.startsWith('/') ? next : '/app/select-mode');
+      // Setiap login wajib mengonfirmasi mode (mode terakhir hanya menjadi saran).
+      const target = next && next.startsWith('/') && !next.startsWith('/app') ? next : '/app/select-mode';
+      router.push(target);
       router.refresh();
     } catch {
       setFormError('Terjadi kesalahan jaringan. Periksa koneksi lalu coba lagi.');
