@@ -59,7 +59,7 @@ export default function PreviewUmkmPage() {
       <Card className="card-pad mt-4">
         <h2 className="font-sans text-sm font-bold text-purple-deep">Contoh perhitungan HPP</h2>
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[380px] text-left text-xs">
+          <table className="w-full min-w-[300px] text-left text-xs sm:min-w-[380px]">
             <thead>
               <tr className="text-[0.6rem] uppercase tracking-wider text-ink/50">
                 <th className="pb-2 font-bold">Komponen</th>

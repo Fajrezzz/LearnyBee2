@@ -198,7 +198,7 @@ export function LedgerClient({ initial }: { initial: LedgerEntry[] }) {
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-left text-sm">
+              <table className="w-full min-w-[420px] text-left text-xs sm:min-w-[560px] sm:text-sm">
                 <thead>
                   <tr className="text-[0.62rem] uppercase tracking-wider text-ink/50">
                     <th className="pb-2 font-bold">Tanggal</th>

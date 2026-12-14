@@ -20,6 +20,8 @@ export const metadata: Metadata = {
     images: ['/assets/bee-mascot.jpg'],
   },
   icons: { icon: '/icon.svg' },
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://learnybee2.vercel.app'),
+  alternates: { canonical: '/' },
 };
 
 export const viewport: Viewport = {

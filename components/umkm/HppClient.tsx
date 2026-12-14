@@ -158,8 +158,9 @@ export function HppClient({
             </div>
             <div className="mt-2 space-y-2">
               {materials.map((material, index) => (
-                <div key={index} className="grid grid-cols-[1fr_64px_96px_32px] gap-1.5">
+                <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_30px] gap-1.5 sm:grid-cols-[minmax(0,1fr)_64px_96px_32px]">
                   <Input
+                    className="col-span-3 sm:col-span-1"
                     aria-label={`Nama bahan ${index + 1}`}
                     placeholder="Bahan"
                     value={material.name}
