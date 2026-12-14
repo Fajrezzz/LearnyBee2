@@ -1,0 +1,54 @@
+import { allLessons } from '@/lib/content/curriculum';
+import { longestStreakFromDates, streakFromDates, todayISO } from '@/lib/utils';
+import type { Activity } from '@/lib/types';
+
+export type ProgressSummary = {
+  totalLessons: number;
+  completedLessons: number;
+  percent: number;
+  streak: number;
+  longestStreak: number;
+  xp: number;
+  activityDates: string[];
+  weekMinutes: number;
+  focusMinutes: number;
+};
+
+export function summarize(
+  completed: { lesson_id: string }[],
+  activities: Pick<Activity, 'occurred_on' | 'xp' | 'kind'>[],
+  focusSessions: { minutes: number; completed_at: string }[],
+): ProgressSummary {
+  const totalLessons = allLessons().length;
+  const completedLessons = completed.length;
+  const dates = activities.map((a) => a.occurred_on);
+  const today = new Date(todayISO());
+  const weekStart = new Date(today);
+  weekStart.setDate(weekStart.getDate() - 6);
+  const focusMinutes = focusSessions.reduce((sum, f) => sum + f.minutes, 0);
+  const weekMinutes = focusSessions
+    .filter((f) => new Date(f.completed_at.slice(0, 10)) >= weekStart)
+    .reduce((sum, f) => sum + f.minutes, 0);
+
+  return {
+    totalLessons,
+    completedLessons,
+    percent: totalLessons ? Math.round((completedLessons / totalLessons) * 100) : 0,
+    streak: streakFromDates(dates),
+    longestStreak: longestStreakFromDates(dates),
+    xp: activities.reduce((sum, a) => sum + (a.xp ?? 0), 0),
+    activityDates: Array.from(new Set(dates)),
+    weekMinutes,
+    focusMinutes,
+  };
+}
+
+export function last14Days() {
+  const days: string[] = [];
+  for (let i = 13; i >= 0; i -= 1) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    days.push(d.toISOString().slice(0, 10));
+  }
+  return days;
+}
