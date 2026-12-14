@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { findLesson, getSubject, getLevel } from '@/lib/content/curriculum';
 import { requireMode } from '@/lib/auth';
 import { LessonView } from '@/components/student/LessonView';
+import { aiConfigured } from '@/lib/ai/provider';
 
 export async function generateMetadata({
   params,
@@ -51,6 +52,8 @@ export default async function LessonPage({
       backHref={backHref}
       levelLabel={level.label}
       subjectName={subject.name}
+      levelId={levelId}
+      aiEnabled={aiConfigured()}
     />
   );
 }

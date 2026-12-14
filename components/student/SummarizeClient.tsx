@@ -258,10 +258,18 @@ export function SummarizeClient({ history }: { history: { id: string; source_tit
                 Sumber: {result.source_title || 'Materi tempel'} · Mesin: {result.model} · {result.word_count ?? 0} kata
               </p>
             </div>
-            <Button variant="outline" size="sm" onClick={copy}>
-              {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
-              {copied ? 'Tersalin' : 'Salin hasil'}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={copy}>
+                {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
+                {copied ? 'Tersalin' : 'Salin hasil'}
+              </Button>
+              <Link
+                href={`/app/student/quiz?topic=${encodeURIComponent((result.source_title || result.key_terms[0]?.term || 'materi').slice(0, 80))}&material=${encodeURIComponent(text.slice(0, 4000))}`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-purple/30 bg-white px-3.5 py-1.5 text-xs font-bold text-purple transition hover:border-purple hover:bg-lavender/40"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden /> Buat kuis dari materi ini
+              </Link>
+            </div>
           </div>
 
           {result.note && (

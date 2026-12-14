@@ -11,6 +11,13 @@ import { cn } from '@/lib/utils';
 
 type Msg = { role: 'user' | 'assistant'; content: string; engine?: string; note?: string | null };
 
+export type TutorConversation = {
+  id: string;
+  title: string;
+  messages: { role: 'user' | 'assistant'; content: string; at?: string }[];
+  updated_at: string;
+};
+
 const LEVELS = [
   { value: 'sd', label: 'SD (kelas 4–6)' },
   { value: 'smp', label: 'SMP' },
@@ -33,9 +40,18 @@ const GREETING: Msg = {
     'Hai! Aku Bee, tutor LearnyBee. Aku akan membantumu memahami materi dengan petunjuk bertahap — bukan sekadar memberi jawaban.\n\nCeritakan materi atau soal yang sedang kamu pelajari, dan sebutkan bagian mana yang sudah kamu pahami.',
 };
 
-export function TutorClient({ initialTopic, levelDefault }: { initialTopic?: string; levelDefault: string }) {
+export function TutorClient({
+  initialTopic,
+  levelDefault,
+  conversations = [],
+}: {
+  initialTopic?: string;
+  levelDefault: string;
+  conversations?: TutorConversation[];
+}) {
   const { lang } = useLanguage();
   const [messages, setMessages] = useState<Msg[]>([GREETING]);
+  const [savedConversations, setSavedConversations] = useState<TutorConversation[]>(conversations);
   const [input, setInput] = useState(initialTopic ? `Aku ingin memahami materi: ${initialTopic}` : '');
   const [level, setLevel] = useState(LEVELS.some((l) => l.value === levelDefault) ? levelDefault : 'smp');
   const [loading, setLoading] = useState(false);
@@ -82,6 +98,23 @@ export function TutorClient({ initialTopic, levelDefault }: { initialTopic?: str
     setLoading(false);
   }
 
+  function resume(conversation: TutorConversation) {
+    const history: Msg[] = (conversation.messages ?? [])
+      .filter((m) => m.content && (m.role === 'user' || m.role === 'assistant'))
+      .map((m) => ({ role: m.role, content: m.content }));
+    setMessages([GREETING, ...history]);
+    setConversationId(conversation.id);
+    setEngine(null);
+    setError(null);
+  }
+
+  function startNew() {
+    setMessages([GREETING]);
+    setConversationId(null);
+    setEngine(null);
+    setError(null);
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -110,8 +143,9 @@ export function TutorClient({ initialTopic, levelDefault }: { initialTopic?: str
 
       {engine === 'guide' && (
         <Alert tone="warning" title="Mode panduan (AI belum aktif)">
-          Balasan dibuat oleh panduan belajar otomatis LearnyBee, bukan model AI. Aktifkan <code className="rounded bg-white/70 px-1">AI_API_KEY</code> di
-          server untuk jawaban AI generatif.
+          Balasan dibuat oleh panduan belajar otomatis LearnyBee, bukan model AI. Aktifkan{' '}
+          <code className="rounded bg-white/70 px-1">GEMINI_API_KEY</code> (gratis) atau{' '}
+          <code className="rounded bg-white/70 px-1">AI_API_KEY</code> di server untuk jawaban AI generatif.
         </Alert>
       )}
 
@@ -232,6 +266,31 @@ export function TutorClient({ initialTopic, levelDefault }: { initialTopic?: str
           </div>
         </form>
       </Card>
+
+      {savedConversations.length > 0 && (
+        <Card className="card-pad">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-sans text-sm font-bold text-purple-deep">Percakapan sebelumnya</h2>
+            <span className="text-[0.65rem] text-ink/50">Tersimpan di akunmu</span>
+          </div>
+          <ul className="mt-3 divide-y divide-line">
+            {savedConversations.map((conversation) => (
+              <li key={conversation.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-purple-deep">{conversation.title || 'Percakapan'}</p>
+                  <p className="text-xs text-ink/55">
+                    {conversation.messages?.length ?? 0} pesan ·{' '}
+                    {new Date(conversation.updated_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  </p>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => resume(conversation)}>
+                  Lanjutkan
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <p className="text-[0.68rem] leading-relaxed text-ink/55">
         Bee dapat membuat kesalahan. Selalu periksa jawaban dengan materi pelajaran dan sumber resmi. Bee tidak menyimpan data

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { requireMode } from '@/lib/auth';
 import { LessonView } from '@/components/student/LessonView';
 import { collegeLesson, collegeLessonId, findCourseChapterBySlug } from '@/lib/content/majors';
+import { aiConfigured } from '@/lib/ai/provider';
 
 export async function generateMetadata({
   params,
@@ -50,6 +51,8 @@ export default async function CollegeLessonPage({
       backHref={backHref}
       levelLabel="Mahasiswa"
       subjectName={chapter.title}
+      levelId="kuliah"
+      aiEnabled={aiConfigured()}
     />
   );
 }

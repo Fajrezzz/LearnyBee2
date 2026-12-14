@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Clock, Flag, ListChecks, ArrowLeft, ArrowRight, CheckCircle2, XCircle, Circle, Printer } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
@@ -13,10 +13,11 @@ import { createClient } from '@/lib/supabase/client';
 import { recordActivity } from '@/lib/activity';
 import type { TryoutResult } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { ExplainButton } from '@/components/student/ExplainButton';
 
 type Stage = 'list' | 'instructions' | 'playing' | 'result';
 
-export function TryoutClient({ history }: { history: TryoutResult[] }) {
+export function TryoutClient({ history, aiEnabled = false }: { history: TryoutResult[]; aiEnabled?: boolean }) {
   const router = useRouter();
   const [stage, setStage] = useState<Stage>('list');
   const [pkg, setPkg] = useState<TryoutPackage | null>(null);
@@ -29,6 +30,37 @@ export function TryoutClient({ history }: { history: TryoutResult[] }) {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [printed, setPrinted] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiCounts, setAiCounts] = useState<Record<string, number>>({ PU: 2, PBM: 1, PK: 1, LBI: 1, LBE: 1, PM: 0 });
+  const [aiPkg, setAiPkg] = useState<TryoutPackage | null>(null);
+  const aiTotal = useMemo(() => Object.values(aiCounts).reduce((a, b) => a + b, 0), [aiCounts]);
+
+  async function generateAiTryout() {
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const res = await fetch('/api/ai/tryout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sections: UTBK_SUBTESTS.map((s) => ({ code: s.code, count: Math.min(10, aiCounts[s.code] ?? 0) })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAiError(data.error ?? 'Gagal membuat try out AI.');
+        return;
+      }
+      setAiPkg(data.pkg as TryoutPackage);
+      setAiOpen(false);
+    } catch {
+      setAiError('Tidak dapat menghubungi server. Periksa koneksi internetmu.');
+    } finally {
+      setAiLoading(false);
+    }
+  }
 
   useEffect(() => {
     if (stage !== 'playing' || !pkg) return;
@@ -125,6 +157,76 @@ export function TryoutClient({ history }: { history: TryoutResult[] }) {
             bukan prediksi nilai UTBK sebenarnya.
           </p>
         </div>
+
+        <Card className="card-pad">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <Pill tone="honey">Baru · AI</Pill>
+              <h2 className="mt-2 font-serif text-lg font-semibold text-purple-deep">Buat try out sendiri dengan AI</h2>
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink/75">
+                Pilih jumlah soal per subtes, lalu AI menyusun paket try out baru lengkap dengan pembahasan. Cocok untuk latihan
+                tambahan setelah paket contoh selesai.
+              </p>
+            </div>
+            <Button onClick={() => setAiOpen((v) => !v)} variant={aiOpen ? 'outline' : 'primary'}>
+              {aiOpen ? 'Tutup' : 'Atur paket AI'}
+            </Button>
+          </div>
+          {aiOpen && (
+            <div className="mt-4 space-y-3 border-t border-line pt-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {UTBK_SUBTESTS.map((s) => (
+                  <label key={s.code} className="rounded-2xl bg-lavender/40 p-3 text-sm">
+                    <span className="block text-[0.7rem] font-bold uppercase tracking-wider text-purple">{s.code}</span>
+                    <span className="mt-0.5 block text-xs font-semibold text-purple-deep">{s.name}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={6}
+                      value={aiCounts[s.code] ?? 0}
+                      onChange={(e) => setAiCounts((prev) => ({ ...prev, [s.code]: Math.max(0, Math.min(6, Number(e.target.value) || 0)) }))}
+                      className="mt-2 w-full rounded-xl border border-line bg-white px-2 py-1.5 text-sm font-semibold text-purple-deep focus:border-purple focus:outline-none"
+                      aria-label={`Jumlah soal ${s.name}`}
+                    />
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-ink/60">Total {aiTotal} soal. Pilih 6–30 soal agar paket layak dikerjakan.</p>
+              {aiError && <Alert tone="error">{aiError}</Alert>}
+              <Button onClick={generateAiTryout} disabled={aiLoading || aiTotal < 6 || aiTotal > 30}>
+                {aiLoading ? 'Menyusun soal… (bisa 10–30 detik)' : 'Buat paket try out AI'}
+              </Button>
+            </div>
+          )}
+        </Card>
+
+        {aiPkg && (
+          <Card className="card-pad border-2 border-purple/40">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <Pill tone="honey">Paket AI · siap dipakai</Pill>
+                <h2 className="mt-2 font-serif text-lg font-semibold text-purple-deep">{aiPkg.title}</h2>
+                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink/75">{aiPkg.description}</p>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {aiPkg.sections.map((section) => (
+                    <span key={section.code} className="rounded-full bg-honey/30 px-2.5 py-1 text-[0.65rem] font-semibold text-[#6b4f00]">
+                      {section.code} · {section.name} ({section.count})
+                    </span>
+                  ))}
+                </div>
+                <p className="mt-3 text-xs text-ink/60">
+                  {aiPkg.questions.length} soal · {aiPkg.durationMinutes} menit · pembahasan tersedia setelah pengiriman
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Button onClick={() => begin(aiPkg)}>Mulai try out AI</Button>
+                <Button variant="outline" onClick={() => setAiPkg(null)}>
+                  Hapus
+                </Button>
+              </div>
+            </div>
+          </Card>
+        )}
 
         {TRYOUT_PACKAGES.map((item) => (
           <Card key={item.slug} className="card-pad">
@@ -419,6 +521,17 @@ export function TryoutClient({ history }: { history: TryoutResult[] }) {
                         Jawaban benar: <strong className="text-emerald-700">{String.fromCharCode(65 + q.answer)}. {q.options[q.answer]}</strong>
                       </p>
                       <p className="mt-1.5 rounded-xl bg-lavender/40 p-2.5 text-xs leading-relaxed text-purple-deep">{q.explanation}</p>
+                      <ExplainButton
+                        className="mt-2"
+                        aiEnabled={aiEnabled}
+                        question={q.question}
+                        options={q.options}
+                        correctIndex={q.answer}
+                        userIndex={userAnswer}
+                        explanation={q.explanation}
+                        context={`Try Out SNBT — ${q.sectionName}`}
+                        level="utbk"
+                      />
                     </div>
                   </div>
                 </li>

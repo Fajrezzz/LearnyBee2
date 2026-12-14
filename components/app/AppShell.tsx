@@ -37,14 +37,14 @@ type NavItem = { href: string; label: string; icon: React.ComponentType<{ classN
 const studentNav: NavItem[] = [
   { href: '/app/student', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/app/student/learn', label: 'Belajar', icon: BookOpen },
+  { href: '/app/student/tutor', label: 'Tutor Bee', icon: MessageCircle },
   { href: '/app/student/summarize', label: 'Ringkas Materi', icon: FileText },
   { href: '/app/student/quiz', label: 'Quiz Seru', icon: Sparkles },
-  { href: '/app/student/planner', label: 'Study Planner', icon: NotebookPen },
-  { href: '/app/student/focus', label: 'Focus Timer', icon: Timer },
-  { href: '/app/student/tutor', label: 'Tutor Bee', icon: MessageCircle },
-  { href: '/app/student/games', label: 'Main & Belajar', icon: Gamepad2 },
   { href: '/app/student/tryout', label: 'Try Out', icon: ListChecks },
   { href: '/app/student/utbk', label: 'Perkembangan UTBK', icon: TrendingUp },
+  { href: '/app/student/planner', label: 'Study Planner', icon: NotebookPen },
+  { href: '/app/student/focus', label: 'Focus Timer', icon: Timer },
+  { href: '/app/student/games', label: 'Main & Belajar', icon: Gamepad2 },
   { href: '/app/business-academy', label: 'Business Academy', icon: GraduationCap },
 ];
 
