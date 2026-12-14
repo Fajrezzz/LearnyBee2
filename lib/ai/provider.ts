@@ -1,54 +1,183 @@
 export type AiResult<T> = { ok: true; data: T; model: string } | { ok: false; reason: 'no_key' | 'error'; message: string };
 
+/**
+ * AI provider configuration.
+ *
+ * LearnyBee supports two providers:
+ *  - Gemini (Google AI Studio free tier) — the default when `GEMINI_API_KEY`
+ *    (or `GOOGLE_API_KEY`) is set. Uses the native generateContent REST API.
+ *  - Any OpenAI-compatible endpoint — used when `AI_API_KEY` is set (or
+ *    `AI_BASE_URL` points at one), e.g. OpenAI, Groq, OpenRouter, Ollama.
+ *
+ * Keys are only read on the server and never sent to the browser.
+ */
+type Provider = 'gemini' | 'openai';
+
+const GEMINI_DEFAULT_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+// 2.5 Flash-Lite / Flash are widely available on the free tier; override with GEMINI_MODEL.
+const GEMINI_DEFAULT_MODEL = 'gemini-2.5-flash-lite';
+
+function geminiKey() {
+  return process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
+}
+
+function openaiKey() {
+  return process.env.AI_API_KEY || '';
+}
+
+export function activeProvider(): Provider | null {
+  // Gemini wins when its key is present; an explicit AI_API_KEY + AI_BASE_URL
+  // pair can be used instead (or set AI_PROVIDER=openai to force it).
+  if (process.env.AI_PROVIDER === 'openai' && openaiKey()) return 'openai';
+  if (geminiKey()) return 'gemini';
+  if (openaiKey()) return 'openai';
+  return null;
+}
+
 export function aiConfigured() {
-  return Boolean(process.env.AI_API_KEY);
+  return activeProvider() !== null;
+}
+
+/** Alias kept for API routes that check whether generative AI is active. */
+export const aiEnabled = aiConfigured;
+
+export function configuredModel(): string {
+  const provider = activeProvider();
+  if (provider === 'gemini') return process.env.GEMINI_MODEL ?? GEMINI_DEFAULT_MODEL;
+  if (provider === 'openai') return process.env.AI_MODEL ?? 'gpt-4o-mini';
+  return 'ringkas-ekstraktif-v1';
 }
 
 export function modeInfo() {
-  return aiConfigured()
-    ? { mode: 'ai' as const, model: process.env.AI_MODEL ?? 'gpt-4o-mini' }
-    : { mode: 'extractive' as const, model: 'ringkas-ekstraktif-v1' };
+  const provider = activeProvider();
+  if (!provider) {
+    return { mode: 'extractive' as const, provider: null, model: 'ringkas-ekstraktif-v1' };
+  }
+  return { mode: 'ai' as const, provider, model: configuredModel() };
 }
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
 export async function callChat(
   messages: ChatMessage[],
-  opts: { json?: boolean; temperature?: number; maxTokens?: number } = {},
+  opts: { json?: boolean; temperature?: number; maxTokens?: number; timeoutMs?: number } = {},
 ): Promise<AiResult<string>> {
-  const key = process.env.AI_API_KEY;
-  if (!key) return { ok: false, reason: 'no_key', message: 'AI_API_KEY belum dikonfigurasi.' };
-  const base = (process.env.AI_BASE_URL ?? 'https://api.openai.com/v1').replace(/\/$/, '');
-  const model = process.env.AI_MODEL ?? 'gpt-4o-mini';
+  const provider = activeProvider();
+  if (!provider) return { ok: false, reason: 'no_key', message: 'Kunci API AI belum dikonfigurasi.' };
+  const model = configuredModel();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), opts.timeoutMs ?? 45000);
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 45000);
-    const response = await fetch(`${base}/chat/completions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature: opts.temperature ?? 0.4,
-        max_tokens: opts.maxTokens ?? 1200,
-        ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
-      }),
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-    if (!response.ok) {
-      const body = await response.text();
-      return { ok: false, reason: 'error', message: `Provider AI menolak permintaan (${response.status}). ${body.slice(0, 180)}` };
-    }
-    const json = (await response.json()) as { choices?: { message?: { content?: string } }[] };
-    const content = json.choices?.[0]?.message?.content ?? '';
-    if (!content.trim()) return { ok: false, reason: 'error', message: 'Provider AI mengembalikan respons kosong.' };
-    return { ok: true, data: content, model };
+    const result =
+      provider === 'gemini'
+        ? await callGemini({ messages, model, opts, signal: controller.signal })
+        : await callOpenAiCompatible({ messages, model, opts, signal: controller.signal });
+    return result;
   } catch (error) {
     return {
       ok: false,
       reason: 'error',
-      message: error instanceof Error && error.name === 'AbortError' ? 'Permintaan AI melewati batas waktu.' : 'Gagal menghubungi provider AI.',
+      message: error instanceof Error && error.name === 'AbortError' ? 'Permintaan AI melewati batas waktu.' : 'Gagal menghubungi penyedia AI.',
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function callGemini({
+  messages,
+  model,
+  opts,
+  signal,
+}: {
+  messages: ChatMessage[];
+  model: string;
+  opts: { json?: boolean; temperature?: number; maxTokens?: number };
+  signal: AbortSignal;
+}): Promise<AiResult<string>> {
+  const key = geminiKey();
+  const base = (process.env.GEMINI_API_BASE_URL ?? GEMINI_DEFAULT_BASE).replace(/\/$/, '');
+  const systemText = messages
+    .filter((m) => m.role === 'system')
+    .map((m) => m.content)
+    .join('\n\n');
+  const contents = messages
+    .filter((m) => m.role !== 'system')
+    .map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    }));
+  const body: Record<string, unknown> = {
+    contents,
+    generationConfig: {
+      temperature: opts.temperature ?? 0.4,
+      maxOutputTokens: opts.maxTokens ?? 1200,
+      ...(opts.json ? { responseMimeType: 'application/json' } : {}),
+    },
+  };
+  if (systemText) body.systemInstruction = { parts: [{ text: systemText }] };
+
+  const response = await fetch(`${base}/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    return {
+      ok: false,
+      reason: 'error',
+      message: `Gemini menolak permintaan (${response.status}). ${text.slice(0, 180)}`,
     };
   }
+  const json = (await response.json()) as {
+    candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
+    promptFeedback?: { blockReason?: string };
+  };
+  const content = (json.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('').trim();
+  if (!content) {
+    const reason = json.promptFeedback?.blockReason ?? json.candidates?.[0]?.finishReason;
+    return { ok: false, reason: 'error', message: `Gemini mengembalikan respons kosong${reason ? ` (${reason})` : ''}.` };
+  }
+  return { ok: true, data: content, model };
+}
+
+async function callOpenAiCompatible({
+  messages,
+  model,
+  opts,
+  signal,
+}: {
+  messages: ChatMessage[];
+  model: string;
+  opts: { json?: boolean; temperature?: number; maxTokens?: number };
+  signal: AbortSignal;
+}): Promise<AiResult<string>> {
+  const key = openaiKey();
+  const base = (process.env.AI_BASE_URL ?? 'https://api.openai.com/v1').replace(/\/$/, '');
+  const response = await fetch(`${base}/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+    body: JSON.stringify({
+      model,
+      messages,
+      temperature: opts.temperature ?? 0.4,
+      max_tokens: opts.maxTokens ?? 1200,
+      ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
+    }),
+    signal,
+  });
+  if (!response.ok) {
+    const body = await response.text();
+    return {
+      ok: false,
+      reason: 'error',
+      message: `Provider AI menolak permintaan (${response.status}). ${body.slice(0, 180)}`,
+    };
+  }
+  const json = (await response.json()) as { choices?: { message?: { content?: string } }[] };
+  const content = json.choices?.[0]?.message?.content ?? '';
+  if (!content.trim()) return { ok: false, reason: 'error', message: 'Provider AI mengembalikan respons kosong.' };
+  return { ok: true, data: content, model };
 }

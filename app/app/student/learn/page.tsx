@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, GraduationCap, BookOpen } from 'lucide-react';
-import { CURRICULUM } from '@/lib/content/curriculum';
+import { CURRICULUM, allLessons } from '@/lib/content/curriculum';
 import { MAJORS } from '@/lib/content/majors';
 import { Card, SectionHeading } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Badges';
@@ -9,7 +9,9 @@ import { requireMode } from '@/lib/auth';
 
 export const metadata: Metadata = { title: 'Belajar' };
 
-export default async function LearnPage() {
+export default async function LearnPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q } = await searchParams;
+  const query = (q ?? '').trim().toLowerCase();
   const { supabase, user } = await requireMode('student');
   const { data: progress } = await supabase
     .from('lesson_progress')
@@ -20,6 +22,31 @@ export default async function LearnPage() {
     if (!row.level) return;
     completedByLevel.set(row.level, (completedByLevel.get(row.level) ?? 0) + 1);
   });
+
+  const lessons = allLessons();
+  const doneSet = new Set((progress ?? []).map((row: any) => row.lesson_id));
+  const matches = query
+    ? lessons.filter((entry) => {
+        const haystack = [
+          entry.lesson.title,
+          entry.lesson.summary,
+          entry.lesson.objectives.join(' '),
+          entry.chapterName,
+          entry.subjectName,
+          entry.levelLabel,
+          entry.lessonId,
+        ]
+          .join(' ')
+          .toLowerCase();
+        return query.split(/\s+/).every((token) => haystack.includes(token));
+      })
+    : [];
+  const nextLesson = lessons.find((entry) => !doneSet.has(entry.lessonId)) ?? null;
+  const nextHref = nextLesson
+    ? nextLesson.level === 'kuliah'
+      ? '/app/student/learn/kuliah'
+      : `/app/student/learn/${nextLesson.level}/${nextLesson.subjectSlug}/${nextLesson.chapterSlug}/${nextLesson.lesson.slug}`
+    : null;
 
   return (
     <div className="space-y-5">
@@ -32,6 +59,91 @@ export default async function LearnPage() {
           Setiap jenjang memiliki mata pelajaran, bab, dan materi tersendiri. Progress belajarmu disimpan per materi pada akunmu.
         </p>
       </div>
+
+      <Card className="card-pad">
+        <form action="/app/student/learn" method="get" className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="flex-1">
+            <label htmlFor="q" className="field-label">
+              Cari materi
+            </label>
+            <input
+              id="q"
+              name="q"
+              defaultValue={q ?? ''}
+              placeholder="Contoh: pecahan, kalor, silogisme, simple present…"
+              className="field"
+            />
+          </div>
+          <div className="flex gap-2">
+            <button type="submit" className="inline-flex h-11 items-center gap-1.5 rounded-full bg-purple px-5 text-sm font-semibold text-white hover:bg-purple-dark">
+              Cari
+            </button>
+            {query && (
+              <Link href="/app/student/learn" className="inline-flex h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-semibold text-purple-deep hover:border-purple/40">
+                Hapus
+              </Link>
+            )}
+          </div>
+        </form>
+        {nextLesson && nextHref && !query && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-lavender/40 p-3.5">
+            <div className="min-w-0">
+              <p className="text-[0.65rem] font-bold uppercase tracking-wider text-purple">Lanjutkan belajar</p>
+              <p className="mt-0.5 truncate text-sm font-bold text-purple-deep">{nextLesson.lesson.title}</p>
+              <p className="text-xs text-ink/60">
+                {nextLesson.levelLabel} · {nextLesson.subjectName} · {nextLesson.chapterName}
+              </p>
+            </div>
+            <Link
+              href={nextHref}
+              className="inline-flex items-center gap-1.5 rounded-full bg-purple px-4 py-2 text-xs font-semibold text-white hover:bg-purple-dark"
+            >
+              Mulai <ArrowRight className="h-3 w-3 flip" aria-hidden />
+            </Link>
+          </div>
+        )}
+        {query && (
+          <div className="mt-4">
+            <p className="text-xs text-ink/60">
+              {matches.length > 0
+                ? `${matches.length} materi ditemukan untuk “${q}”`
+                : `Tidak ada materi yang cocok dengan “${q}”. Coba kata kunci lain, atau tanyakan ke Tutor Bee.`}
+            </p>
+            {matches.length > 0 && (
+              <ul className="mt-3 space-y-2">
+                {matches.slice(0, 30).map((entry) => {
+                  const done = doneSet.has(entry.lessonId);
+                  return (
+                    <li key={entry.lessonId}>
+                      <Link
+                        href={`/app/student/learn/${entry.level}/${entry.subjectSlug}/${entry.chapterSlug}/${entry.lesson.slug}`}
+                        className="flex items-start gap-3 rounded-2xl border border-line bg-white px-3.5 py-3 transition hover:border-purple/40 hover:bg-lavender/30"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold text-purple-deep">{entry.lesson.title}</span>
+                          <span className="mt-0.5 block text-xs text-ink/60">
+                            {entry.levelLabel} · {entry.subjectName} · {entry.chapterName}
+                          </span>
+                          <span className="mt-1 block line-clamp-1 text-xs text-ink/55">{entry.lesson.summary}</span>
+                        </span>
+                        {done && <span className="pill shrink-0 bg-emerald-50 text-emerald-700">Selesai</span>}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {matches.length === 0 && (
+              <Link
+                href={`/app/student/tutor?topic=${encodeURIComponent(q ?? '')}`}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-purple px-4 py-2 text-xs font-semibold text-white hover:bg-purple-dark"
+              >
+                Tanya Bee tentang “{q}” <ArrowRight className="h-3 w-3 flip" aria-hidden />
+              </Link>
+            )}
+          </div>
+        )}
+      </Card>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {CURRICULUM.map((level) => {

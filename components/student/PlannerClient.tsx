@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarDays, Check, Plus, Trash2, Pencil, Bell, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, Check, Plus, Trash2, Pencil, Bell, ChevronLeft, ChevronRight, Sparkles, Wand2, Loader2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
@@ -34,7 +34,11 @@ const emptyForm = (date = todayISO()): FormState => ({
   reminder: false,
 });
 
-export function PlannerClient({ initialTasks }: { initialTasks: PlannerTask[] }) {
+type AiPlanTask = { title: string; minutes: number; type: string; hint?: string };
+type AiPlanDay = { day: number; focus: string; tasks: AiPlanTask[] };
+type AiPlan = { days: AiPlanDay[] };
+
+export function PlannerClient({ initialTasks, aiEnabled = false }: { initialTasks: PlannerTask[]; aiEnabled?: boolean }) {
   const router = useRouter();
   const [tasks, setTasks] = useState(initialTasks);
   const [monthOffset, setMonthOffset] = useState(0);
@@ -45,6 +49,87 @@ export function PlannerClient({ initialTasks }: { initialTasks: PlannerTask[] })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [aiGoal, setAiGoal] = useState('');
+  const [aiDays, setAiDays] = useState(7);
+  const [aiMinutes, setAiMinutes] = useState(45);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiPlan, setAiPlan] = useState<AiPlan | null>(null);
+  const [aiSaving, setAiSaving] = useState(false);
+
+  async function generatePlan() {
+    if (aiGoal.trim().length < 3) {
+      setAiError('Tulis tujuan belajarmu dulu (misal: siap SNBT 3 bulan).');
+      return;
+    }
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      const res = await fetch('/api/ai/study-plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ goal: aiGoal.trim(), days: aiDays, minutesPerDay: aiMinutes }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAiError(data.error ?? 'Gagal membuat rencana belajar.');
+        return;
+      }
+      setAiPlan(data.plan as AiPlan);
+    } catch {
+      setAiError('Tidak dapat menghubungi server. Periksa koneksi internetmu.');
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  async function savePlanToPlanner() {
+    if (!aiPlan) return;
+    setAiSaving(true);
+    setAiError(null);
+    const supabase = createClient();
+    const { data: userData } = await supabase.auth.getUser();
+    if (!userData.user) {
+      setAiError('Sesi berakhir. Silakan masuk kembali.');
+      setAiSaving(false);
+      return;
+    }
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const rows = aiPlan.days.flatMap((day) =>
+      day.tasks.map((task) => {
+        const d = new Date(start);
+        d.setDate(d.getDate() + day.day - 1);
+        const due = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        return {
+          user_id: userData.user.id,
+          title: task.title,
+          subject: day.focus.slice(0, 60),
+          due_date: due,
+          duration_minutes: task.minutes,
+          note: task.hint ?? null,
+          reminder: false,
+          done: false,
+        };
+      }),
+    );
+    if (rows.length === 0) {
+      setAiSaving(false);
+      return;
+    }
+    const { data, error: err } = await supabase.from('planner_tasks').insert(rows).select('*');
+    if (err) {
+      setAiError(`Gagal menyimpan rencana: ${err.message}`);
+      setAiSaving(false);
+      return;
+    }
+    setTasks((prev) => [...prev, ...((data as PlannerTask[]) ?? [])]);
+    setNotice(`Rencana AI tersimpan: ${rows.length} tugas ditambahkan ke planner.`);
+    setAiPlan(null);
+    setAiGoal('');
+    setAiSaving(false);
+    router.refresh();
+  }
 
   const view = useMemo(() => {
     const base = new Date();
@@ -202,6 +287,90 @@ export function PlannerClient({ initialTasks }: { initialTasks: PlannerTask[] })
 
       {error && <Alert tone="error">{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
+
+      {aiEnabled && (
+        <Card className="card-pad">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <Pill tone="honey">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden /> Rencana belajar AI
+              </Pill>
+              <h2 className="mt-2 font-serif text-lg font-semibold text-purple-deep">Susun jadwal otomatis dari tujuanmu</h2>
+              <p className="mt-1 max-w-2xl text-sm text-ink/70">
+                Tulis tujuan (misal “siap SNBT 3 bulan” atau “kuasai pecahan minggu ini”), lalu AI membagi tugas harian yang bisa
+                langsung kamu simpan ke planner.
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-[1.4fr_0.5fr_0.5fr_auto] sm:items-end">
+            <Field label="Tujuan belajar" htmlFor="ai-goal">
+              <Input
+                id="ai-goal"
+                value={aiGoal}
+                onChange={(e) => setAiGoal(e.target.value)}
+                placeholder="Misalnya: siapkan UTBK 2027, fokus penalaran umum"
+              />
+            </Field>
+            <Field label="Jumlah hari" htmlFor="ai-days">
+              <Select id="ai-days" value={String(aiDays)} onChange={(e) => setAiDays(Number(e.target.value))}>
+                {[3, 5, 7, 14, 21, 30].map((n) => (
+                  <option key={n} value={n}>
+                    {n} hari
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Menit/hari" htmlFor="ai-minutes">
+              <Select id="ai-minutes" value={String(aiMinutes)} onChange={(e) => setAiMinutes(Number(e.target.value))}>
+                {[20, 30, 45, 60, 90, 120].map((n) => (
+                  <option key={n} value={n}>
+                    {n} menit
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Button onClick={generatePlan} disabled={aiBusy} className="h-11">
+              {aiBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Wand2 className="h-4 w-4" aria-hidden />}
+              {aiBusy ? 'Menyusun…' : 'Buat rencana'}
+            </Button>
+          </div>
+          {aiError && <Alert tone="error" className="mt-3">{aiError}</Alert>}
+          {aiPlan && (
+            <div className="mt-4 space-y-3 border-t border-line pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-bold text-purple-deep">Pratinjau rencana {aiPlan.days.length} hari</p>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" onClick={() => setAiPlan(null)}>
+                    Buang
+                  </Button>
+                  <Button size="sm" onClick={savePlanToPlanner} loading={aiSaving}>
+                    Simpan ke planner
+                  </Button>
+                </div>
+              </div>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {aiPlan.days.map((day) => (
+                  <li key={day.day} className="rounded-2xl border border-line bg-white p-3">
+                    <p className="text-[0.62rem] font-bold uppercase tracking-wider text-purple">Hari {day.day}</p>
+                    <p className="text-sm font-semibold text-purple-deep">{day.focus}</p>
+                    <ul className="mt-1.5 space-y-1">
+                      {day.tasks.map((task, i) => (
+                        <li key={i} className="text-xs leading-relaxed text-ink/75">
+                          <span className="font-semibold text-purple-deep">{task.title}</span> · {task.minutes} mnt
+                          {task.hint ? <span className="block text-[0.68rem] text-ink/55">{task.hint}</span> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[0.68rem] text-ink/55">
+                Rencana ini dibuat AI dan bisa kurang tepat — sesuaikan sebelum disimpan. Tugas akan muncul di kalender planner.
+              </p>
+            </div>
+          )}
+        </Card>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[1.3fr_0.7fr]">
         <Card className="card-pad">

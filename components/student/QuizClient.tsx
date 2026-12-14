@@ -12,6 +12,7 @@ import { createClient } from '@/lib/supabase/client';
 import { pickQuestions, type BankQuestion } from '@/lib/content/quiz-bank';
 import type { QuizAttempt, QuizQuestion } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { ExplainButton } from '@/components/student/ExplainButton';
 
 type Stage = 'setup' | 'playing' | 'result';
 
@@ -30,11 +31,23 @@ const DIFFICULTIES = [
   { value: 'campur', label: 'Campur' },
 ];
 
-export function QuizClient({ history, levelDefault }: { history: QuizAttempt[]; levelDefault: string }) {
+export function QuizClient({
+  history,
+  levelDefault,
+  aiEnabled = false,
+  initialTopic = '',
+  initialMaterial = '',
+}: {
+  history: QuizAttempt[];
+  levelDefault: string;
+  aiEnabled?: boolean;
+  initialTopic?: string;
+  initialMaterial?: string;
+}) {
   const router = useRouter();
   const [stage, setStage] = useState<Stage>('setup');
-  const [topic, setTopic] = useState('');
-  const [material, setMaterial] = useState('');
+  const [topic, setTopic] = useState(initialTopic);
+  const [material, setMaterial] = useState(initialMaterial);
   const [count, setCount] = useState(5);
   const [level, setLevel] = useState(LEVELS.some((l) => l.value === levelDefault) ? levelDefault : 'smp');
   const [difficulty, setDifficulty] = useState('campur');
@@ -51,6 +64,10 @@ export function QuizClient({ history, levelDefault }: { history: QuizAttempt[]; 
   const [finalScore, setFinalScore] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [lastCorrect, setLastCorrect] = useState<boolean | null>(null);
+  const [source, setSource] = useState<'bank' | 'ai'>('bank');
+  const [generating, setGenerating] = useState(false);
+  const [engine, setEngine] = useState<'bank' | 'ai' | null>(null);
+  const [starter, setStarter] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -67,14 +84,7 @@ export function QuizClient({ history, levelDefault }: { history: QuizAttempt[]; 
   const current = questions[index];
   const progress = questions.length ? ((index + (revealed ? 1 : 0)) / questions.length) * 100 : 0;
 
-  function start() {
-    setError(null);
-    const pool = pickQuestions({ level, difficulty, count, topic });
-    if (pool.length === 0) {
-      setError('Bank soal untuk kombinasi ini belum tersedia. Coba jenjang atau tingkat kesulitan lain.');
-      return;
-    }
-    const prepared = pool.map((q) => ({ ...q, question: q.question }));
+  function beginWith(prepared: BankQuestion[], usedEngine: 'bank' | 'ai') {
     setQuestions(prepared);
     setAnswers(new Array(prepared.length).fill(null));
     setIndex(0);
@@ -84,8 +94,61 @@ export function QuizClient({ history, levelDefault }: { history: QuizAttempt[]; 
     setRevealed(false);
     setLastCorrect(null);
     setSavedId(null);
+    setEngine(usedEngine);
     setStartedAt(Date.now());
     setStage('playing');
+  }
+
+  async function start() {
+    setError(null);
+    setStarter(null);
+    if (source === 'ai') {
+      setGenerating(true);
+      try {
+        const res = await fetch('/api/ai/quiz', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            topic: topic || 'Latihan umum',
+            level: LEVELS.some((l) => l.value === level) ? level : 'smp',
+            difficulty,
+            count,
+            material: material.trim() || undefined,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !Array.isArray(data.questions) || data.questions.length === 0) {
+          setError(
+            `${data.error ?? 'AI gagal membuat soal.'} Kamu bisa mencoba lagi atau memakai bank soal LearnyBee.`,
+          );
+          return;
+        }
+        const prepared: BankQuestion[] = (data.questions as QuizQuestion[]).map((q, i) => ({
+          ...q,
+          id: q.id || `ai-${Date.now()}-${i}`,
+          level,
+          difficulty: (difficulty === 'campur' ? 'sedang' : difficulty) as BankQuestion['difficulty'],
+          topic: topic || 'Latihan AI',
+        }));
+        beginWith(prepared, 'ai');
+        return;
+      } catch {
+        setError('Tidak dapat menghubungi server. Periksa koneksi internetmu lalu coba lagi.');
+        return;
+      } finally {
+        setGenerating(false);
+      }
+    }
+    const pool = pickQuestions({ level, difficulty, count, topic });
+    if (pool.length === 0) {
+      setError('Bank soal untuk kombinasi ini belum tersedia. Coba jenjang atau tingkat kesulitan lain.');
+      return;
+    }
+    const prepared = pool.map((q) => ({ ...q, question: q.question }));
+    beginWith(prepared, 'bank');
+    if (pool.length < count) {
+      setStarter(`Bank soal untuk topik ini baru punya ${pool.length} soal. Aktifkan "Buat soal dengan AI" untuk jumlah soal sesuai pilihanmu.`);
+    }
   }
 
   function choose(optionIndex: number) {
@@ -144,7 +207,7 @@ export function QuizClient({ history, levelDefault }: { history: QuizAttempt[]; 
           topic: topic || material.slice(0, 40) || 'Latihan umum',
           level,
           difficulty,
-          source: material ? 'material+bank' : 'bank',
+          source: engine === 'ai' ? 'ai' : material ? 'material+bank' : 'bank',
           question_count: questions.length,
           correct_count: correctCount,
           score,
@@ -219,13 +282,51 @@ export function QuizClient({ history, levelDefault }: { history: QuizAttempt[]; 
               </Select>
             </Field>
           </div>
-          <Field label="Tempel materi (opsional)" htmlFor="material" className="mt-4" hint="Materi dipakai untuk menyesuaikan topik soal. Soal tetap berasal dari bank soal mata pelajaran, bukan dibuat otomatis.">
+          <Field label="Tempel materi (opsional)" htmlFor="material" className="mt-4" hint="Materi dipakai untuk menyesuaikan topik soal. Pada mode AI, soal dibuat berdasarkan isi materi ini.">
             <Textarea id="material" value={material} onChange={(e) => setMaterial(e.target.value)} placeholder="Tempel catatan materi di sini…" />
           </Field>
+          <div className="mt-4">
+            <p className="mb-2 text-[0.7rem] font-bold uppercase tracking-wider text-ink/55">Sumber soal</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setSource('bank')}
+                aria-pressed={source === 'bank'}
+                className={cn(
+                  'rounded-2xl border px-4 py-3 text-left text-sm transition',
+                  source === 'bank' ? 'border-purple bg-lavender/60' : 'border-line bg-white hover:border-purple/40',
+                )}
+              >
+                <span className="block font-bold text-purple-deep">Bank soal LearnyBee</span>
+                <span className="mt-0.5 block text-xs text-ink/65">Soal kurasi yang sudah diverifikasi. Instan, tanpa koneksi AI.</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSource('ai')}
+                aria-pressed={source === 'ai'}
+                className={cn(
+                  'rounded-2xl border px-4 py-3 text-left text-sm transition',
+                  source === 'ai' ? 'border-purple bg-lavender/60' : 'border-line bg-white hover:border-purple/40',
+                )}
+              >
+                <span className="flex items-center gap-1.5 font-bold text-purple-deep">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden /> Buat soal dengan AI
+                </span>
+                <span className="mt-0.5 block text-xs text-ink/65">Soal baru sesuai topik & jenjangmu, lengkap dengan pembahasan. Perlu AI aktif.</span>
+              </button>
+            </div>
+          </div>
           {error && <Alert tone="error" className="mt-3">{error}</Alert>}
+          {starter && <Alert tone="info" className="mt-3">{starter}</Alert>}
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button size="lg" onClick={start}>
-              <Zap className="h-4 w-4" aria-hidden /> Buat & Mulai Quiz
+            <Button size="lg" onClick={start} disabled={generating}>
+              {generating ? (
+                'AI sedang menyusun soal…'
+              ) : (
+                <>
+                  <Zap className="h-4 w-4" aria-hidden /> {source === 'ai' ? 'Buat Soal AI & Mulai' : 'Buat & Mulai Quiz'}
+                </>
+              )}
             </Button>
             <p className="text-xs text-ink/60">Timer berjalan otomatis. Bonus kecepatan diberikan bila selesai di bawah 60 detik.</p>
           </div>
@@ -272,9 +373,16 @@ export function QuizClient({ history, levelDefault }: { history: QuizAttempt[]; 
     return (
       <div className="mx-auto max-w-3xl space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Pill tone="lavender">
-            Soal {index + 1} dari {questions.length}
-          </Pill>
+          <div className="flex items-center gap-2">
+            <Pill tone="lavender">
+              Soal {index + 1} dari {questions.length}
+            </Pill>
+            {engine === 'ai' && (
+              <Pill tone="honey">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden /> Buatan AI
+              </Pill>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <Pill tone="white">
               <Clock className="h-3.5 w-3.5" aria-hidden /> {elapsed}s
@@ -329,9 +437,21 @@ export function QuizClient({ history, levelDefault }: { history: QuizAttempt[]; 
                 </strong>
                 <span className="mt-1 block">{current.explanation}</span>
               </Alert>
-              <Button onClick={next} size="lg" className="w-full sm:w-auto">
-                {index + 1 < questions.length ? 'Soal berikutnya' : 'Lihat hasil'} <ArrowRight className="h-4 w-4 flip" aria-hidden />
-              </Button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button onClick={next} size="lg" className="w-full sm:w-auto">
+                  {index + 1 < questions.length ? 'Soal berikutnya' : 'Lihat hasil'} <ArrowRight className="h-4 w-4 flip" aria-hidden />
+                </Button>
+                <ExplainButton
+                  aiEnabled={aiEnabled}
+                  question={current.question}
+                  options={current.options}
+                  correctIndex={current.answer}
+                  userIndex={answers[index]}
+                  explanation={current.explanation}
+                  context={`Kuis ${topic || 'Latihan umum'} (${level.toUpperCase()})`}
+                  level={level}
+                />
+              </div>
             </div>
           )}
         </Card>
@@ -378,8 +498,8 @@ export function QuizClient({ history, levelDefault }: { history: QuizAttempt[]; 
           >
             <RotateCcw className="h-4 w-4" aria-hidden /> Kuis baru
           </Button>
-          <Button onClick={start}>
-            <Sparkles className="h-4 w-4" aria-hidden /> Ulangi dengan soal baru
+          <Button onClick={start} disabled={generating}>
+            <Sparkles className="h-4 w-4" aria-hidden /> {generating ? 'Menyusun soal baru…' : 'Ulangi dengan soal baru'}
           </Button>
         </div>
       </Card>
@@ -406,6 +526,19 @@ export function QuizClient({ history, levelDefault }: { history: QuizAttempt[]; 
                   Jawaban benar: {String.fromCharCode(65 + q.answer)}. {q.options[q.answer]}
                 </p>
                 <p className="mt-1.5 rounded-xl bg-lavender/40 p-2.5 text-xs leading-relaxed text-purple-deep">{q.explanation}</p>
+                {!isCorrect && (
+                  <ExplainButton
+                    className="mt-2"
+                    aiEnabled={aiEnabled}
+                    question={q.question}
+                    options={q.options}
+                    correctIndex={q.answer}
+                    userIndex={answers[i]}
+                    explanation={q.explanation}
+                    context={`Kuis ${topic || 'Latihan umum'} (${level.toUpperCase()})`}
+                    level={level}
+                  />
+                )}
               </li>
             );
           })}

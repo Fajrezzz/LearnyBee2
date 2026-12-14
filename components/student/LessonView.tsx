@@ -19,10 +19,10 @@ import type { Lesson, PracticeItem } from '@/lib/content/curriculum/types';
 import { Card } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Badges';
 import { Button, ButtonLink } from '@/components/ui/Button';
-import { ProgressBar } from '@/components/ui/Progress';
 import { Alert } from '@/components/ui/Feedback';
 import { createClient } from '@/lib/supabase/client';
 import { recordActivity } from '@/lib/activity';
+import { ExplainButton } from '@/components/student/ExplainButton';
 
 const SECTION_META: Record<string, { label: string; icon: typeof BookOpen; tone: string }> = {
   video: { label: 'Video', icon: Play, tone: 'bg-rose-50 text-rose-600' },
@@ -33,7 +33,19 @@ const SECTION_META: Record<string, { label: string; icon: typeof BookOpen; tone:
   discussion: { label: 'Pembahasan', icon: MessageCircle, tone: 'bg-white text-purple-deep' },
 };
 
-function PracticeBlock({ items, idPrefix }: { items: PracticeItem[]; idPrefix: string }) {
+function PracticeBlock({
+  items,
+  idPrefix,
+  aiEnabled,
+  context,
+  level,
+}: {
+  items: PracticeItem[];
+  idPrefix: string;
+  aiEnabled: boolean;
+  context: string;
+  level: string;
+}) {
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const correct = items.filter((item, i) => checked[i] && answers[i] === item.answer).length;
@@ -102,6 +114,19 @@ function PracticeBlock({ items, idPrefix }: { items: PracticeItem[]; idPrefix: s
                 <strong>Pembahasan:</strong> {item.explanation}
               </div>
             )}
+            {isChecked && (
+              <ExplainButton
+                className="mt-2.5"
+                aiEnabled={aiEnabled}
+                question={item.q}
+                options={item.options}
+                correctIndex={item.answer}
+                userIndex={selected}
+                explanation={item.explanation}
+                context={context}
+                level={level}
+              />
+            )}
           </div>
         );
       })}
@@ -123,6 +148,8 @@ export function LessonView({
   backHref,
   levelLabel,
   subjectName,
+  levelId,
+  aiEnabled,
 }: {
   lesson: Lesson;
   context: string;
@@ -132,6 +159,8 @@ export function LessonView({
   backHref: string;
   levelLabel: string;
   subjectName: string;
+  levelId: string;
+  aiEnabled: boolean;
 }) {
   const router = useRouter();
   const [completed, setCompleted] = useState(initialCompleted);
@@ -142,6 +171,31 @@ export function LessonView({
     () => lesson.sections.reduce((acc, s) => acc + (s.items?.length ?? 0), 0),
     [lesson],
   );
+
+  async function unmarkComplete() {
+    setSaving(true);
+    setError(null);
+    const supabase = createClient();
+    const { data: userData } = await supabase.auth.getUser();
+    if (!userData.user) {
+      setError('Sesi berakhir. Silakan masuk kembali.');
+      setSaving(false);
+      return;
+    }
+    const { error: deleteError } = await supabase
+      .from('lesson_progress')
+      .delete()
+      .eq('user_id', userData.user.id)
+      .eq('lesson_id', lessonId);
+    if (deleteError) {
+      setError(`Gagal memperbarui progress: ${deleteError.message}`);
+      setSaving(false);
+      return;
+    }
+    setCompleted(false);
+    setSaving(false);
+    router.refresh();
+  }
 
   async function markComplete() {
     setSaving(true);
@@ -214,9 +268,14 @@ export function LessonView({
           </div>
           <div className="shrink-0">
             {completed ? (
-              <Pill tone="green">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> Selesai
-              </Pill>
+              <div className="flex items-center gap-2">
+                <Pill tone="green">
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> Selesai
+                </Pill>
+                <Button variant="ghost" size="sm" onClick={unmarkComplete} loading={saving}>
+                  Batalkan
+                </Button>
+              </div>
             ) : (
               <Button onClick={markComplete} loading={saving}>
                 Tandai selesai
@@ -287,7 +346,15 @@ export function LessonView({
                       ))}
                     </div>
                   )}
-                  {section.items && <PracticeBlock items={section.items} idPrefix={`${lessonId}-${index}`} />}
+                  {section.items && (
+                    <PracticeBlock
+                      items={section.items}
+                      idPrefix={`${lessonId}-${index}`}
+                      aiEnabled={aiEnabled}
+                      context={`${lesson.title} — ${context}`}
+                      level={levelId}
+                    />
+                  )}
                 </div>
               )}
             </Card>
@@ -338,7 +405,12 @@ export function LessonView({
         </div>
       </Card>
 
-      <ProgressBar value={completed ? 100 : 35} label="Status materi" />
+      <div className="flex items-center justify-between rounded-2xl border border-line bg-white px-4 py-3 text-xs text-ink/65">
+        <span>Status materi</span>
+        <span className={completed ? 'font-bold text-emerald-600' : 'font-bold text-purple-deep'}>
+          {completed ? 'Selesai ditandai' : 'Belum ditandai selesai'}
+        </span>
+      </div>
     </div>
   );
 }

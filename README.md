@@ -33,16 +33,48 @@ Variabel lingkungan:
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 NEXT_PUBLIC_SITE_URL=            # opsional, untuk metadata/OG
-AI_API_KEY=                      # opsional: mengaktifkan Tutor Bee & ringkasan AI
+
+# Opsi 1 (disarankan, GRATIS): Gemini API key dari https://aistudio.google.com/apikey
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.5-flash-lite   # opsional, default gemini-2.5-flash-lite
+
+# Opsi 2: endpoint OpenAI-compatible (OpenAI, Groq, OpenRouter, Ollama, …)
+AI_API_KEY=
 AI_BASE_URL=https://api.openai.com/v1
 AI_MODEL=gpt-4o-mini
+# AI_PROVIDER=gemini|openai         # opsional, bila kedua key terisi
 ```
 
-Tanpa `AI_API_KEY`, aplikasi tetap berjalan: Tutor Bee memakai mode panduan, dan
-Ringkas Materi memakai peringkas **ekstraktif** (`ringkas-ekstraktif-v1`). Kedua
-permukaan menampilkan peringatan bahwa hasil bukan keluaran model generatif.
+### Mengaktifkan AI dengan Gemini gratis
+
+1. Buka https://aistudio.google.com/apikey, masuk dengan akun Google, lalu klik
+   **Create API key** (tanpa kartu kredit).
+2. Tambahkan variabel `GEMINI_API_KEY` di Vercel (Project → Settings →
+   Environment Variables, untuk Production/Preview/Development) atau di
+   `.env.local` untuk lokal.
+3. Redeploy/restart. `lib/ai/provider.ts` otomatis memakai Gemini
+   (`generateContent` REST API, header `x-goog-api-key`) — `AI_API_KEY` tidak
+   perlu diisi.
+
+Tanpa kunci AI, aplikasi tetap berjalan: Tutor Bee memakai mode panduan, Ringkas
+Materi memakai peringkas **ekstraktif** (`ringkas-ekstraktif-v1`), dan tombol
+"Jelaskan dengan AI"/"Buat soal dengan AI" tidak ditampilkan. Permukaan yang
+tersedia menampilkan peringatan bahwa hasil bukan keluaran model generatif.
 Kunci API hanya dibaca di server (`lib/ai/provider.ts`) dan tidak pernah dikirim
 ke peramban.
+
+Fitur AI yang aktif saat kunci tersedia:
+
+| Fitur | Rute API | Keterangan |
+| --- | --- | --- |
+| Tutor AI Bee | `/api/ai/tutor` | chat bertahap sesuai jenjang |
+| Ringkas Materi | `/api/ai/summarize` | ringkasan, poin penting, istilah, latihan |
+| Jelaskan soal | `/api/ai/explain` | penjelasan langkah untuk soal latihan/kuis/try out |
+| Buat soal kuis | `/api/ai/quiz` | soal pilihan ganda baru sesuai topik & jenjang |
+| Try out AI | `/api/ai/tryout` | paket try out SNBT sesuai komposisi subtes pilihan |
+
+Model hasil AI selalu diberi label (mis. "Buatan AI" / nama model) dan
+disertai pengingat untuk memverifikasi, karena model dapat keliru.
 
 ## Peta rute
 
@@ -58,11 +90,13 @@ Auth: `/login`, `/register`, `/forgot-password`, `/reset-password`.
 
 Setelah masuk: `/app/select-mode`.
 
-Mode Pelajar: `/app/student` (+ `learn`, `learn/[level]`,
-`learn/[level]/[subject]`, `learn/[level]/[subject]/[chapter]/[lesson]`,
-`learn/kuliah`, `learn/kuliah/[major]`,
-`learn/kuliah/[major]/[semester]/[course]/[chapter]`, `summarize`, `quiz`,
-`planner`, `focus`, `tutor`, `games`, `tryout`, `utbk`).
+Mode Pelajar: `/app/student` (+ `learn` dengan pencarian materi `?q=`,
+`learn/[level]`, `learn/[level]/[subject]`,
+`learn/[level]/[subject]/[chapter]/[lesson]`, `learn/kuliah`,
+`learn/kuliah/[major]`, `learn/kuliah/[major]/[semester]/[course]/[chapter]`,
+`summarize`, `quiz` dengan opsi soal AI, `planner`, `focus`, `tutor`, `games`,
+`tryout` dengan paket AI sesuai subtes, `utbk`). Dashboard menampilkan level XP
+dan lencana yang dihitung dari aktivitas nyata.
 
 Mode UMKM: `/app/umkm` (+ `ledger`, `hpp`, `ideas`, `ideas/[slug]`, `tips`).
 

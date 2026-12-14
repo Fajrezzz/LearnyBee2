@@ -94,7 +94,7 @@ export async function POST(request: Request) {
     engine = 'guide';
     const lastUser = messages.filter((m) => m.role === 'user').at(-1)?.content ?? '';
     reply = buildGuidedReply(lastUser, langName, level);
-    note = 'Tutor AI Bee belum aktif karena kunci API belum dikonfigurasi di server. Balasan di bawah dibuat oleh panduan belajar otomatis, bukan model AI. Hubungi administrator untuk mengaktifkan AI_API_KEY.';
+    note = 'Tutor AI Bee belum aktif karena kunci API belum dikonfigurasi di server. Balasan di bawah dibuat oleh panduan belajar otomatis, bukan model AI. Administrator dapat mengaktifkan GEMINI_API_KEY (gratis) atau AI_API_KEY.';
   }
 
   // persist conversation for the user

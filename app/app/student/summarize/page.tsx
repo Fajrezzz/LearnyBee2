@@ -20,9 +20,9 @@ export default async function SummarizePage() {
     <div className="space-y-5">
       {info.mode === 'extractive' && (
         <Alert tone="warning" title="Fitur AI belum aktif">
-          Kunci API model bahasa belum dikonfigurasi di server (<code className="rounded bg-white/70 px-1">AI_API_KEY</code>). Ringkasan
-          tetap dapat dibuat menggunakan peringkas ekstraktif otomatis yang mengambil kalimat utama dari materi. Aplikasi tidak akan
-          menampilkan hasil AI palsu. Untuk mengaktifkan AI generatif, administrator perlu menetapkan variabel lingkungan tersebut.
+          Kunci API model bahasa belum dikonfigurasi di server (<code className="rounded bg-white/70 px-1">GEMINI_API_KEY</code> atau{' '}
+          <code className="rounded bg-white/70 px-1">AI_API_KEY</code>). Ringkasan tetap dapat dibuat menggunakan peringkas
+          ekstraktif otomatis yang mengambil kalimat utama dari materi. Aplikasi tidak akan menampilkan hasil AI palsu.
         </Alert>
       )}
       <SummarizeClient history={history ?? []} />

@@ -17,6 +17,8 @@ import { Pill } from '@/components/ui/Badges';
 import { ProgressBar, RingProgress } from '@/components/ui/Progress';
 import { StatCard } from '@/components/student/StatCard';
 import { ActivityChart } from '@/components/student/ActivityChart';
+import { XpLevelCard, BadgeGrid } from '@/components/student/LevelBadges';
+import { levelFromXp } from '@/lib/gamification';
 import { StreakCalendar } from '@/components/student/StreakCalendar';
 import { BeeArt } from '@/components/marketing/BeeArt';
 import { summarize } from '@/lib/progress';
@@ -32,12 +34,14 @@ export default async function StudentDashboard() {
   const cookieLang = cookieStore.get('lb_lang')?.value;
   const lang = isLang(cookieLang) ? cookieLang : DEFAULT_LANG;
 
-  const [{ data: progress }, { data: activities }, { data: focus }, { data: tasks }, { data: quizzes }] = await Promise.all([
+  const [{ data: progress }, { data: activities }, { data: focus }, { data: tasks }, { data: quizzes }, { data: tryouts }, { data: games }] = await Promise.all([
     supabase.from('lesson_progress').select('lesson_id, completed_at').eq('user_id', user.id),
     supabase.from('study_activity').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(200),
     supabase.from('focus_sessions').select('minutes, completed_at').eq('user_id', user.id),
     supabase.from('planner_tasks').select('*').eq('user_id', user.id).eq('done', false).order('due_date').limit(4),
     supabase.from('quiz_attempts').select('score, correct_count, question_count').eq('user_id', user.id),
+    supabase.from('tryout_attempts').select('id').eq('user_id', user.id),
+    supabase.from('game_scores').select('id').eq('user_id', user.id),
   ]);
 
   const summary = summarize(progress ?? [], activities ?? [], focus ?? []);
@@ -74,6 +78,9 @@ export default async function StudentDashboard() {
               <Link href="/app/student/focus" className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-5 py-2.5 text-sm font-semibold text-purple-deep hover:border-purple/40">
                 <Timer className="h-4 w-4" aria-hidden /> Mulai fokus
               </Link>
+              <Link href="/app/student/tutor" className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-5 py-2.5 text-sm font-semibold text-purple-deep hover:border-purple/40">
+                <Sparkles className="h-4 w-4" aria-hidden /> Tanya Bee
+              </Link>
             </div>
           </div>
           <div className="mx-auto w-32 sm:w-40">
@@ -87,6 +94,22 @@ export default async function StudentDashboard() {
         <StatCard label="Streak" value={`${summary.streak} hari`} hint={`Rekor ${summary.longestStreak} hari`} tone="honey" icon={<Flame className="h-4 w-4 text-[#c68a00]" aria-hidden />} />
         <StatCard label="Rata-rata nilai" value={quizList.length ? `${avgScore}` : '—'} hint={quizList.length ? `Dari ${quizList.length} kuis` : 'Belum ada kuis'} tone="white" icon={<Trophy className="h-4 w-4 text-honey-deep" aria-hidden />} />
         <StatCard label="Total XP" value={summary.xp} hint={`${summary.focusMinutes} menit fokus`} tone="purple" />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[0.8fr_1.2fr]">
+        <XpLevelCard xp={summary.xp} />
+        <BadgeGrid
+          input={{
+            activities: (activities ?? []) as any,
+            completedLessons: summary.completedLessons,
+            quizzes: (quizList as any) ?? [],
+            tryouts: (tryouts ?? []).length,
+            focusMinutes: summary.focusMinutes,
+            games: (games ?? []).length,
+            streak: summary.streak,
+            level: levelFromXp(summary.xp).level,
+          }}
+        />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.35fr_0.65fr]">
