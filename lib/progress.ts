@@ -21,7 +21,10 @@ export function summarize(
 ): ProgressSummary {
   const totalLessons = allLessons().length;
   const completedLessons = completed.length;
-  const dates = activities.map((a) => a.occurred_on);
+  // Streak hanya dihitung dari aktivitas belajar yang sah (bukan sekadar login):
+  // materi, kuis, mini game, dan sesi fokus.
+  const STREAK_KINDS = ['material', 'quiz', 'game', 'focus'] as const;
+  const dates = activities.filter((a) => (STREAK_KINDS as readonly string[]).includes(a.kind)).map((a) => a.occurred_on);
   const today = new Date(todayISO());
   const weekStart = new Date(today);
   weekStart.setDate(weekStart.getDate() - 6);
