@@ -36,7 +36,7 @@ NEXT_PUBLIC_SITE_URL=            # opsional, untuk metadata/OG
 
 # Opsi 1 (disarankan, GRATIS): Gemini API key dari https://aistudio.google.com/apikey
 GEMINI_API_KEY=
-GEMINI_MODEL=gemini-2.5-flash-lite   # opsional, default gemini-2.5-flash-lite
+# GEMINI_MODEL=                    # opsional; kosong = coba otomatis beberapa model gratis
 
 # Opsi 2: endpoint OpenAI-compatible (OpenAI, Groq, OpenRouter, Ollama, …)
 AI_API_KEY=
@@ -54,7 +54,10 @@ AI_MODEL=gpt-4o-mini
    `.env.local` untuk lokal.
 3. Redeploy/restart. `lib/ai/provider.ts` otomatis memakai Gemini
    (`generateContent` REST API, header `x-goog-api-key`) — `AI_API_KEY` tidak
-   perlu diisi.
+   perlu diisi. Bila `GEMINI_MODEL` kosong, provider mencoba model gratis
+   secara berurutan (`gemini-3.5-flash-lite` → `gemini-3.8-flash` →
+   `gemini-2.5-flash-lite` → `gemini-2.5-flash` → `gemini-flash-latest`) dan
+   berhenti di model pertama yang tersedia untuk project tersebut.
 
 Tanpa kunci AI, aplikasi tetap berjalan: Tutor Bee memakai mode panduan, Ringkas
 Materi memakai peringkas **ekstraktif** (`ringkas-ekstraktif-v1`), dan tombol
