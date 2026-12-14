@@ -50,7 +50,7 @@ export function AcademyChapterClient({
         chapter_slug: chapter.slug,
         completed: true,
         quiz_score: submitted ? score : null,
-        completed_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
       },
       { onConflict: 'user_id,chapter_slug' },
     );
