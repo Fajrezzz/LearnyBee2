@@ -60,15 +60,17 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
               {item.code === lang && <Check className="h-3.5 w-3.5" aria-hidden />}
             </button>
           ))}
-          {lang === 'ar' && (
+          {lang !== 'id' && (
             <button
+              type="button"
               onClick={() => {
                 toggleOriginal();
                 setOpen(false);
               }}
+              aria-pressed={showOriginal}
               className="mt-1 w-full rounded-xl bg-lavender px-3 py-2 text-left text-xs font-semibold text-purple-deep hover:bg-lavender-deep"
             >
-              {showOriginal ? 'العربية' : t('common.showOriginal')}
+              {showOriginal ? 'Kembali ke terjemahan' : t('common.showOriginal')}
             </button>
           )}
         </div>

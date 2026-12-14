@@ -165,12 +165,12 @@ export function AppShell({
           </nav>
           <div className="mt-4 border-t border-line pt-3">
             <Link
-              href={`/app/select-mode?switch=1`}
+              href="/app/settings"
               onClick={() => setOpen(false)}
               className="flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-ink/70 hover:bg-lavender"
             >
               <Repeat2 className="h-4 w-4" />
-              Ganti Mode
+              Ganti Mode (di Pengaturan)
             </Link>
             <Link
               href="/app/settings"
