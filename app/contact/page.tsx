@@ -6,11 +6,9 @@ import { Card } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Badges';
 import { ContactForm } from '@/components/marketing/ContactForm';
 import { SITE } from '@/lib/site';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Kontak',
-  description: 'Hubungi tim LearnyBee melalui formulir kontak atau email resmi. Pesan tersimpan di database dan dibalas pada hari kerja.',
-};
+export const metadata: Metadata = pageMetadata({ title: 'Kontak', description: 'Hubungi tim LearnyBee melalui formulir kontak atau email resmi. Pesan tersimpan di database dan dibalas pada hari kerja.', path: '/contact' });
 
 export default function ContactPage() {
   return (

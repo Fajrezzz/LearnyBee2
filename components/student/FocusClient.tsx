@@ -26,8 +26,14 @@ export function FocusClient({ initialSessions }: { initialSessions: Session[] })
   const [sessions, setSessions] = useState(initialSessions);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [customInput, setCustomInput] = useState('25');
   const audioRef = useRef<AudioContext | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Guards against React StrictMode double-invoking the state updater and
+  // against a stale interval firing twice — either would insert duplicate rows.
+  const completingRef = useRef(false);
+  const labelRef = useRef(label);
+  labelRef.current = label;
 
   const total = minutes * 60;
   const progress = total > 0 ? ((total - secondsLeft) / total) * 100 : 0;
@@ -59,36 +65,46 @@ export function FocusClient({ initialSessions }: { initialSessions: Session[] })
 
   const completeSession = useCallback(
     async (durationMinutes: number) => {
+      if (completingRef.current) return;
+      completingRef.current = true;
+      const sessionLabel = labelRef.current.trim() || 'Sesi fokus';
       const supabase = createClient();
-      const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) {
-        setError('Sesi berakhir. Silakan masuk kembali.');
-        return;
+      try {
+        const { data: userData } = await supabase.auth.getUser();
+        if (!userData.user) {
+          setError('Sesi berakhir. Silakan masuk kembali.');
+          return;
+        }
+        const { data, error: err } = await supabase
+          .from('focus_sessions')
+          .insert({
+            user_id: userData.user.id,
+            minutes: durationMinutes,
+            label: sessionLabel,
+          })
+          .select('*')
+          .maybeSingle();
+        if (err) {
+          setError(`Gagal menyimpan sesi: ${err.message}`);
+          return;
+        }
+        setSessions((prev) => [data as Session, ...prev]);
+        await recordActivity(supabase, userData.user.id, {
+          kind: 'focus',
+          title: `Fokus ${durationMinutes} menit`,
+          detail: sessionLabel,
+        });
+        setNotice(`Sesi ${durationMinutes} menit tercatat. XP ditambahkan ke aktivitasmu.`);
+        chime();
+        router.refresh();
+      } finally {
+        // Allow the next session to complete once this one has been handled.
+        setTimeout(() => {
+          completingRef.current = false;
+        }, 400);
       }
-      const { data, error: err } = await supabase
-        .from('focus_sessions')
-        .insert({
-          user_id: userData.user.id,
-          minutes: durationMinutes,
-          label: label.trim() || 'Sesi fokus',
-        })
-        .select('*')
-        .maybeSingle();
-      if (err) {
-        setError(`Gagal menyimpan sesi: ${err.message}`);
-        return;
-      }
-      setSessions((prev) => [data as Session, ...prev]);
-      await recordActivity(supabase, userData.user.id, {
-        kind: 'focus',
-        title: `Fokus ${durationMinutes} menit`,
-        detail: label.trim() || 'Sesi fokus',
-      });
-      setNotice(`Sesi ${durationMinutes} menit tercatat. XP ditambahkan ke aktivitasmu.`);
-      chime();
-      router.refresh();
     },
-    [chime, label, router],
+    [chime, router],
   );
 
   useEffect(() => {
@@ -97,19 +113,21 @@ export function FocusClient({ initialSessions }: { initialSessions: Session[] })
       return;
     }
     intervalRef.current = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setRunning(false);
-          void completeSession(minutes);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setSecondsLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [running, minutes, completeSession]);
+  }, [running]);
+
+  // Complete the session from an effect (not inside a state updater) so the
+  // side effect runs exactly once per finished timer.
+  useEffect(() => {
+    if (secondsLeft === 0 && running) {
+      setRunning(false);
+      void completeSession(minutes);
+    }
+  }, [secondsLeft, running, minutes, completeSession]);
 
   // update document title so users can track time in another tab
   useEffect(() => {
@@ -125,6 +143,22 @@ export function FocusClient({ initialSessions }: { initialSessions: Session[] })
 
   function applyMinutes(value: number) {
     const safe = Math.min(240, Math.max(1, Math.round(value)));
+    if (!Number.isFinite(safe)) return;
+    setMinutes(safe);
+    setCustomInput(String(safe));
+    setSecondsLeft(safe * 60);
+    setRunning(false);
+    setNotice(null);
+  }
+
+  // While typing a custom duration, keep the raw text in state and only clamp
+  // (and reset the timer) once the value is a valid number — otherwise every
+  // keystroke would wipe the typed text and jump the timer.
+  function onCustomInputChange(raw: string) {
+    setCustomInput(raw);
+    const parsed = Number(raw);
+    if (raw.trim() === '' || !Number.isFinite(parsed) || parsed < 1) return;
+    const safe = Math.min(240, Math.round(parsed));
     setMinutes(safe);
     setSecondsLeft(safe * 60);
     setRunning(false);
@@ -192,8 +226,13 @@ export function FocusClient({ initialSessions }: { initialSessions: Session[] })
                 type="number"
                 min={1}
                 max={240}
-                value={minutes}
-                onChange={(e) => applyMinutes(Number(e.target.value))}
+                value={customInput}
+                onChange={(e) => onCustomInputChange(e.target.value)}
+                onBlur={() => {
+                  const parsed = Number(customInput);
+                  if (customInput.trim() === '' || !Number.isFinite(parsed)) applyMinutes(minutes);
+                  else if (parsed !== minutes) applyMinutes(parsed);
+                }}
                 className="text-center"
               />
               <button

@@ -1,11 +1,10 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { TrendingUp, Target, Clock, Sparkles, Info, ArrowRight } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Badges';
 import { ProgressBar } from '@/components/ui/Progress';
-import { Field, Input } from '@/components/ui/Field';
 import { Alert } from '@/components/ui/Feedback';
 import { UTBK_SUBTESTS } from '@/lib/content/tryout';
 import type { TryoutResult } from '@/lib/types';

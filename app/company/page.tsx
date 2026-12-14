@@ -6,11 +6,9 @@ import { Card } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Badges';
 import { BeeArt } from '@/components/marketing/BeeArt';
 import { FOUNDERS, SITE } from '@/lib/site';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Profil Perusahaan',
-  description: 'LearnyBee mempertemukan pembelajaran terstruktur dengan praktik usaha nyata bagi pelajar, mahasiswa, dan pelaku UMKM Indonesia.',
-};
+export const metadata: Metadata = pageMetadata({ title: 'Profil Perusahaan', description: 'LearnyBee mempertemukan pembelajaran terstruktur dengan praktik usaha nyata bagi pelajar, mahasiswa, dan pelaku UMKM Indonesia.', path: '/company' });
 
 const VALUES = [
   { icon: Target, title: 'Jelas sebelum banyak', text: 'Satu materi, satu tujuan belajar. Satu modul bisnis, satu tindakan nyata.' },

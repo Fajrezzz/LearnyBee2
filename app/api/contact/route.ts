@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createServerSupabase } from '@/lib/supabase/server';
+import { createServerSupabase, isSupabaseConfigured } from '@/lib/supabase/server';
 import { contactSchema, zodErrors } from '@/lib/validation';
 
 export async function POST(request: Request) {
@@ -12,6 +12,12 @@ export async function POST(request: Request) {
   const parsed = contactSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: 'Periksa kembali isian formulir.', fields: zodErrors(parsed.error) }, { status: 422 });
+  }
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json(
+      { error: 'Formulir kontak belum aktif karena server belum dikonfigurasi. Silakan kirim email langsung ke alamat resmi kami.' },
+      { status: 503 },
+    );
   }
   const supabase = await createServerSupabase();
   const { error } = await supabase.from('contact_messages').insert({

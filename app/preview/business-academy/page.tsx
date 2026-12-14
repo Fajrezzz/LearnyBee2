@@ -6,8 +6,9 @@ import { PreviewQuiz } from '@/components/marketing/PreviewQuiz';
 import { Card } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Badges';
 import { getChapter } from '@/lib/content/academy';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'Preview Business Academy' };
+export const metadata: Metadata = pageMetadata({ title: 'Preview Business Academy', path: '/preview/business-academy' });
 
 export default function PreviewAcademyPage() {
   const chapter = getChapter('kewirausahaan-dan-umkm') ?? getChapter('hakikat-ruang-lingkup-bisnis');

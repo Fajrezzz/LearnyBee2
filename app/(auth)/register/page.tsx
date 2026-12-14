@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { RegisterForm } from '@/components/auth/RegisterForm';
 import { getSessionUser } from '@/lib/supabase/server';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'Daftar' };
+export const metadata: Metadata = pageMetadata({ title: 'Daftar', path: '/register', noIndex: true });
 
 export default async function RegisterPage({
   searchParams,

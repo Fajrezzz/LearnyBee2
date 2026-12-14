@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils';
+import { cn, toISODate } from '@/lib/utils';
 
 export function StreakCalendar({ activeDates, weeks = 12 }: { activeDates: string[]; weeks?: number }) {
   const set = new Set(activeDates);
@@ -9,7 +9,7 @@ export function StreakCalendar({ activeDates, weeks = 12 }: { activeDates: strin
   for (let i = 0; i < weeks * 7; i += 1) {
     const d = new Date(start);
     d.setDate(start.getDate() + i);
-    const iso = d.toISOString().slice(0, 10);
+    const iso = toISODate(d);
     cells.push({ date: iso, active: set.has(iso) });
   }
   const columns = Array.from({ length: weeks }, (_, w) => cells.slice(w * 7, w * 7 + 7));

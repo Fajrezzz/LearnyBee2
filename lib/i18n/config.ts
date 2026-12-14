@@ -18,3 +18,17 @@ export function isLang(value: unknown): value is Lang {
 export function dirFor(lang: Lang): 'ltr' | 'rtl' {
   return lang === 'ar' ? 'rtl' : 'ltr';
 }
+
+/** Maps a LearnyBee language code to a BCP-47 locale for date/number formatting. */
+export const LOCALES: Record<Lang, string> = {
+  id: 'id-ID',
+  en: 'en-US',
+  ja: 'ja-JP',
+  ar: 'ar-SA',
+  ms: 'ms-MY',
+  ko: 'ko-KR',
+};
+
+export function localeFor(lang: Lang): string {
+  return LOCALES[lang] ?? 'id-ID';
+}

@@ -5,12 +5,9 @@ import { PublicShell, PageHeader } from '@/components/PublicShell';
 import { Card } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Badges';
 import { ACADEMY } from '@/lib/content/academy';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Business Academy',
-  description:
-    'Kurikulum 11 bab Pengantar Bisnis yang selaras RPS: ringkasan, studi kasus LearnyBee, jalur belajar untuk pelajar, penerapan untuk UMKM, latihan, kuis, dan simulasi.',
-};
+export const metadata: Metadata = pageMetadata({ title: 'Business Academy', description: 'Kurikulum 11 bab Pengantar Bisnis yang selaras RPS: ringkasan, studi kasus LearnyBee, jalur belajar untuk pelajar, penerapan untuk UMKM, latihan, kuis, dan simulasi.', path: '/business-academy' });
 
 export default function PublicAcademyPage() {
   const totalMinutes = ACADEMY.reduce((sum, chapter) => sum + chapter.minutes, 0);

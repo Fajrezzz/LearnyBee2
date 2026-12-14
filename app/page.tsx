@@ -12,12 +12,9 @@ import {
   WhySection,
 } from '@/components/marketing/LandingSections';
 import { getSessionUser } from '@/lib/supabase/server';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  title: 'LearnyBee — From learning to doing.',
-  description:
-    'Platform pembelajaran dan pengembangan bisnis untuk pelajar, mahasiswa, dan pelaku UMKM. Temukan cara belajarmu, lalu wujudkan idemu.',
-};
+export const metadata: Metadata = pageMetadata({ title: 'LearnyBee — From learning to doing.', description: 'Platform pembelajaran dan pengembangan bisnis untuk pelajar, mahasiswa, dan pelaku UMKM. Temukan cara belajarmu, lalu wujudkan idemu.', path: '/' });
 
 export default async function LandingPage() {
   const { user } = await getSessionUser();

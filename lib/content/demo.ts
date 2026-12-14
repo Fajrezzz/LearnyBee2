@@ -1,10 +1,11 @@
 import type { LedgerEntry } from '@/lib/types';
+import { toISODate } from '@/lib/utils';
 
 /** Deterministic demo data. Every surface using this MUST label it "Contoh Tampilan". */
 function daysAgo(n: number) {
   const date = new Date();
   date.setDate(date.getDate() - n);
-  return date.toISOString().slice(0, 10);
+  return toISODate(date);
 }
 
 export const DEMO_ACTIVE_DATES = [0, 1, 2, 3, 5, 6, 8, 9, 12, 13, 15, 17, 18, 20, 22, 23, 25, 27, 29, 31].map(daysAgo);

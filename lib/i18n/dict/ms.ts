@@ -106,5 +106,15 @@ const ms = {
   'footer.founders': 'Profil Pengasas',
   'dict.ai': 'AI',
   'ai.unavailable': 'Ciri AI belum aktif kerana kunci API belum dikonfigurasikan. Hasil di bawah dijana oleh peringkas ekstraktif automatik, bukan model generatif.',
+  'mode.step': 'Langkah terakhir',
+  'mode.switchStep': 'Sahkan pertukaran mod',
+  'mode.pick': 'Pilih mod ini',
+  'mode.picked': 'Dipilih',
+  'mode.continue': 'Teruskan ke papan pemuka',
+  'mode.saving': 'Menyimpan…',
+  'mode.note': 'Mod menentukan data yang boleh anda akses. Papan pemuka Pelajar tidak boleh membuka data UMKM dan sebaliknya — sekatan dikuatkuasakan di pelayan.',
+  'footer.company': 'Syarikat',
+  'footer.help': 'Bantuan',
+  'footer.legal': 'Perundangan',
 };
 export default ms;

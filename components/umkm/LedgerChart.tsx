@@ -1,7 +1,7 @@
 'use client';
 import { useMemo } from 'react';
 import type { LedgerEntry } from '@/lib/types';
-import { formatIDR } from '@/lib/utils';
+import { formatIDR, toISODate } from '@/lib/utils';
 
 export function LedgerChart({ entries }: { entries: LedgerEntry[] }) {
   const series = useMemo(() => {
@@ -9,7 +9,7 @@ export function LedgerChart({ entries }: { entries: LedgerEntry[] }) {
     for (let i = 29; i >= 0; i -= 1) {
       const d = new Date();
       d.setDate(d.getDate() - i);
-      map.set(d.toISOString().slice(0, 10), { income: 0, expense: 0 });
+      map.set(toISODate(d), { income: 0, expense: 0 });
     }
     entries.forEach((entry) => {
       const bucket = map.get(entry.entry_date);

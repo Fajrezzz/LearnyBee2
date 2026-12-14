@@ -14,14 +14,18 @@ export function ModeChooser({
   lastMode,
   currentMode,
   isSwitch,
+  need,
+  pick,
 }: {
   lastMode: Mode | null;
   currentMode: Mode | null;
   isSwitch: boolean;
+  need?: Mode;
+  pick?: Mode;
 }) {
   const { t } = useLanguage();
   const router = useRouter();
-  const [selected, setSelected] = useState<Mode | null>(lastMode);
+  const [selected, setSelected] = useState<Mode | null>(pick ?? need ?? lastMode);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,11 +48,8 @@ export function ModeChooser({
   ];
 
   async function commit(mode: Mode) {
-    if (currentMode && currentMode !== mode && !isSwitch) {
-      setConfirmOpen(false);
-      setError('Perpindahan mode hanya dapat dilakukan dari halaman Pengaturan dengan dialog konfirmasi.');
-      return;
-    }
+    // Changing to a different mode always goes through the confirmation modal
+    // below; arriving here means the change was confirmed (or nothing changed).
     setSaving(true);
     setError(null);
     const supabase = createClient();
@@ -75,11 +76,17 @@ export function ModeChooser({
     <div className="mx-auto max-w-4xl">
       <div className="text-center">
         <span className="pill bg-lavender text-purple-deep">
-          <Check className="h-3.5 w-3.5" aria-hidden /> {isSwitch ? 'Konfirmasi pergantian mode' : 'Langkah terakhir'}
+          <Check className="h-3.5 w-3.5" aria-hidden /> {isSwitch ? t('mode.switchStep') : t('mode.step')}
         </span>
         <h1 className="mt-4 h-serif-lg text-balance">{t('mode.title')}</h1>
         <p className="lead mx-auto mt-2 max-w-xl text-balance">{t('mode.desc')}</p>
       </div>
+
+      {need && currentMode !== need && (
+        <Alert tone="info" className="mt-6">
+          Halaman yang kamu buka memerlukan {need === 'student' ? 'Mode Pelajar' : 'Mode UMKM'}. Pilih mode tersebut untuk melanjutkan.
+        </Alert>
+      )}
 
       {error && (
         <Alert tone="error" className="mt-6">
@@ -117,7 +124,7 @@ export function ModeChooser({
               <h2 className="mt-4 font-serif text-xl font-semibold text-purple-deep">{title}</h2>
               <p className="mt-1.5 text-sm leading-relaxed text-ink/80">{desc}</p>
               <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-purple">
-                {active ? 'Dipilih' : 'Pilih mode ini'}
+                {active ? t('mode.picked') : t('mode.pick')}
                 <ArrowRight className="h-3 w-3 flip" aria-hidden />
               </span>
             </button>
@@ -131,17 +138,15 @@ export function ModeChooser({
           disabled={!selected}
           onClick={() => {
             if (!selected) return;
-            if (isSwitch && currentMode && currentMode !== selected) setConfirmOpen(true);
+            // Any change of the active mode always asks for confirmation.
+            if (currentMode && currentMode !== selected) setConfirmOpen(true);
             else commit(selected);
           }}
         >
-          {saving ? 'Menyimpan…' : 'Lanjutkan ke dashboard'}
+          {saving ? t('mode.saving') : t('mode.continue')}
           <ArrowRight className="h-4 w-4 flip" aria-hidden />
         </Button>
-        <p className="max-w-md text-center text-xs leading-relaxed text-ink/60">
-          Mode menentukan data yang dapat kamu akses. Dashboard Pelajar tidak dapat membuka data UMKM, dan sebaliknya — pembatasan
-          dilakukan di server.
-        </p>
+        <p className="max-w-md text-center text-xs leading-relaxed text-ink/60">{t('mode.note')}</p>
       </div>
 
       <Modal

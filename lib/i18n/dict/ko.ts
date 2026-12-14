@@ -106,5 +106,15 @@ const ko = {
   'footer.founders': '창업자',
   'dict.ai': 'AI',
   'ai.unavailable': 'API 키가 설정되지 않아 AI 기능이 활성화되지 않았습니다. 아래 결과는 자동 추출 요약이며 생성형 AI가 아닙니다.',
+  'mode.step': '마지막 단계',
+  'mode.switchStep': '모드 전환 확인',
+  'mode.pick': '이 모드 선택',
+  'mode.picked': '선택됨',
+  'mode.continue': '대시보드로 계속',
+  'mode.saving': '저장 중…',
+  'mode.note': '모드에 따라 액세스할 수 있는 데이터가 결정됩니다. 학생 대시보드는 UMKM 데이터를 열 수 없으며 그 반대도 마찬가지입니다. 제한은 서버에서 적용됩니다.',
+  'footer.company': '회사',
+  'footer.help': '도움말',
+  'footer.legal': '법적 고지',
 };
 export default ko;

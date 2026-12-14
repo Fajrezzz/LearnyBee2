@@ -3,8 +3,9 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { LoginForm } from '@/components/auth/LoginForm';
 import { getSessionUser } from '@/lib/supabase/server';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'Masuk' };
+export const metadata: Metadata = pageMetadata({ title: 'Masuk', path: '/login', noIndex: true });
 
 export default async function LoginPage() {
   const { user } = await getSessionUser();

@@ -4,11 +4,9 @@ import { PublicShell, PageHeader } from '@/components/PublicShell';
 import { PublicDoc, type DocSection } from '@/components/PublicDoc';
 import { Pill } from '@/components/ui/Badges';
 import { SITE } from '@/lib/site';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Syarat Penggunaan',
-  description: 'Ketentuan penggunaan platform LearnyBee: akun, mode akses, konten, batasan layanan AI, dan tanggung jawab pengguna.',
-};
+export const metadata: Metadata = pageMetadata({ title: 'Syarat Penggunaan', description: 'Ketentuan penggunaan platform LearnyBee: akun, mode akses, konten, batasan layanan AI, dan tanggung jawab pengguna.', path: '/terms' });
 
 const SECTIONS: DocSection[] = [
   {

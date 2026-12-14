@@ -1,7 +1,7 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Clock, Download, Flag, ListChecks, ArrowLeft, ArrowRight, CheckCircle2, XCircle, Circle, Printer } from 'lucide-react';
+import { Clock, Flag, ListChecks, ArrowLeft, ArrowRight, CheckCircle2, XCircle, Circle, Printer } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Pill } from '@/components/ui/Badges';

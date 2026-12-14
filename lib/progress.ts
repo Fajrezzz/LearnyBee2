@@ -19,8 +19,12 @@ export function summarize(
   activities: Pick<Activity, 'occurred_on' | 'xp' | 'kind'>[],
   focusSessions: { minutes: number; completed_at: string }[],
 ): ProgressSummary {
-  const totalLessons = allLessons().length;
-  const completedLessons = completed.length;
+  // Count only the 32 curated curriculum lessons. Generated college chapter
+  // guides (852 synthetic study guides) are tracked in lesson_progress too but
+  // are excluded so the percentage and "x dari y materi" stay meaningful.
+  const curatedLessonIds = new Set(allLessons().map((entry) => entry.lessonId));
+  const totalLessons = curatedLessonIds.size;
+  const completedLessons = completed.filter((row) => curatedLessonIds.has(row.lesson_id)).length;
   // Streak hanya dihitung dari aktivitas belajar yang sah (bukan sekadar login):
   // materi, kuis, mini game, dan sesi fokus.
   const STREAK_KINDS = ['material', 'quiz', 'game', 'focus'] as const;

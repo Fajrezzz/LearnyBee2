@@ -153,6 +153,9 @@ export function LessonView({
       setSaving(false);
       return;
     }
+    // lesson ids are `level/subject/chapter/lesson` for school tracks and
+    // `kuliah/major/semester/course/chapter` for college chapters — keep the
+    // first three segments for the denormalised columns.
     const parts = lessonId.split('/');
     const { error: upsertError } = await supabase.from('lesson_progress').upsert(
       {

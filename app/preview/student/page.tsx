@@ -8,8 +8,9 @@ import { ActivityChart } from '@/components/student/ActivityChart';
 import { StreakCalendar } from '@/components/student/StreakCalendar';
 import { ProgressBar } from '@/components/ui/Progress';
 import { DEMO_ACTIVE_DATES, DEMO_STATS } from '@/lib/content/demo';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'Preview Dashboard Pelajar' };
+export const metadata: Metadata = pageMetadata({ title: 'Preview Dashboard Pelajar', path: '/preview/student' });
 
 const FEATURES = [
   { icon: BookOpen, title: 'Belajar', text: 'Materi berjenjang dengan video, ringkasan, latihan, dan pembahasan.' },

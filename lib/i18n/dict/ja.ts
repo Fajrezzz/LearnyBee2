@@ -106,5 +106,15 @@ const ja = {
   'footer.founders': '創業者',
   'dict.ai': 'AI',
   'ai.unavailable': 'API キーが設定されていないため、AI 機能は有効になっていません。以下の結果は自動抽出要約によるもので、生成 AI ではありません。',
+  'mode.step': '最後のステップ',
+  'mode.switchStep': 'モード変更の確認',
+  'mode.pick': 'このモードを選ぶ',
+  'mode.picked': '選択中',
+  'mode.continue': 'ダッシュボードへ進む',
+  'mode.saving': '保存中…',
+  'mode.note': 'モードによってアクセスできるデータが決まります。学生ダッシュボードはUMKMデータを開けず、その逆も同様です。制限はサーバー側で行われます。',
+  'footer.company': '会社',
+  'footer.help': 'ヘルプ',
+  'footer.legal': '法的事項',
 };
 export default ja;

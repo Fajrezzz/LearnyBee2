@@ -14,10 +14,23 @@ export function formatNumber(value: number, digits = 0) {
   return new Intl.NumberFormat('id-ID', { maximumFractionDigits: digits }).format(value);
 }
 
-export function formatDate(value: string | Date, locale = 'id-ID') {
-  const d = typeof value === 'string' ? new Date(value) : value;
+import { localeFor, type Lang } from '@/lib/i18n/config';
+
+/**
+ * Formats a date for display. `locale` accepts a BCP-47 locale (e.g. 'id-ID')
+ * or a LearnyBee language code (e.g. 'en'); a plain YYYY-MM-DD string is
+ * treated as a local calendar date rather than a UTC instant.
+ */
+export function formatDate(value: string | Date, locale: string = 'id-ID') {
+  const resolved = /^[a-z]{2}$/.test(locale) ? localeFor(locale as Lang) : locale;
+  let d: Date;
+  if (typeof value === 'string') {
+    d = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value);
+  } else {
+    d = value;
+  }
   if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString(resolved, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export function toISODate(d: Date) {

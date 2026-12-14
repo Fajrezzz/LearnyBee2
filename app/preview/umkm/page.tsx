@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { Calculator, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import { PreviewShell } from '@/components/marketing/PreviewShell';
 import { Card } from '@/components/ui/Card';
@@ -6,10 +7,15 @@ import { StatCard } from '@/components/student/StatCard';
 import { LedgerChart } from '@/components/umkm/LedgerChart';
 import { DEMO_LEDGER } from '@/lib/content/demo';
 import { formatDate, formatIDR } from '@/lib/utils';
+import { DEFAULT_LANG, isLang } from '@/lib/i18n/config';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'Preview Dashboard UMKM' };
+export const metadata: Metadata = pageMetadata({ title: 'Preview Dashboard UMKM', path: '/preview/umkm' });
 
-export default function PreviewUmkmPage() {
+export default async function PreviewUmkmPage() {
+  const cookieStore = await cookies();
+  const cookieLang = cookieStore.get('lb_lang')?.value;
+  const lang = isLang(cookieLang) ? cookieLang : DEFAULT_LANG;
   const income = DEMO_LEDGER.filter((e) => e.kind === 'income').reduce((s, e) => s + e.amount, 0);
   const expense = DEMO_LEDGER.filter((e) => e.kind === 'expense').reduce((s, e) => s + e.amount, 0);
   const profit = income - expense;
@@ -43,7 +49,7 @@ export default function PreviewUmkmPage() {
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-purple-deep">{entry.note}</p>
                   <p className="text-[0.65rem] text-ink/55">
-                    {entry.category} · {formatDate(entry.entry_date)}
+                    {entry.category} · {formatDate(entry.entry_date, lang)}
                   </p>
                 </div>
                 <span className={`shrink-0 text-xs font-bold ${entry.kind === 'income' ? 'text-emerald-600' : 'text-rose-500'}`}>

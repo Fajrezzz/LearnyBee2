@@ -4,11 +4,9 @@ import { PublicShell, PageHeader } from '@/components/PublicShell';
 import { PublicDoc, type DocSection } from '@/components/PublicDoc';
 import { Pill } from '@/components/ui/Badges';
 import { SITE } from '@/lib/site';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Kebijakan Privasi',
-  description: 'Bagaimana LearnyBee mengumpulkan, memakai, menyimpan, dan melindungi data pengguna, termasuk data belajar dan pembukuan UMKM.',
-};
+export const metadata: Metadata = pageMetadata({ title: 'Kebijakan Privasi', description: 'Bagaimana LearnyBee mengumpulkan, memakai, menyimpan, dan melindungi data pengguna, termasuk data belajar dan pembukuan UMKM.', path: '/privacy' });
 
 const SECTIONS: DocSection[] = [
   {

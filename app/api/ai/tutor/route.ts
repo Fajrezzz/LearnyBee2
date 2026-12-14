@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createServerSupabase } from '@/lib/supabase/server';
+import { createServerSupabase, isSupabaseConfigured } from '@/lib/supabase/server';
 import { callChat, modeInfo } from '@/lib/ai/provider';
 
 const bodySchema = z.object({
@@ -37,6 +37,12 @@ const LEVEL_HINT: Record<string, string> = {
 };
 
 export async function POST(request: Request) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json(
+      { error: 'Layanan belum dikonfigurasi di server ini (Supabase belum diatur). Coba lagi nanti.' },
+      { status: 503 },
+    );
+  }
   const supabase = await createServerSupabase();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return NextResponse.json({ error: 'Anda harus masuk terlebih dahulu.' }, { status: 401 });

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { applySessionPreference, createClient } from '@/lib/supabase/client';
 import { loginSchema, zodErrors, type FieldErrors } from '@/lib/validation';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
@@ -59,11 +59,7 @@ export function LoginForm() {
         setLoading(false);
         return;
       }
-      if (!remember) {
-        sessionStorage.setItem('lb_no_persist', '1');
-      } else {
-        sessionStorage.removeItem('lb_no_persist');
-      }
+      applySessionPreference(remember);
       // Setiap login wajib mengonfirmasi mode (mode terakhir hanya menjadi saran).
       const target = next && next.startsWith('/') && !next.startsWith('/app') ? next : '/app/select-mode';
       router.push(target);

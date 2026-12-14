@@ -106,5 +106,15 @@ const en = {
   'footer.founders': 'Founders',
   'dict.ai': 'AI',
   'ai.unavailable': 'AI features are not active because no API key is configured. The result below comes from an automatic extractive summariser, not a generative model.',
+  'mode.step': 'Last step',
+  'mode.switchStep': 'Confirm mode switch',
+  'mode.pick': 'Choose this mode',
+  'mode.picked': 'Selected',
+  'mode.continue': 'Continue to dashboard',
+  'mode.saving': 'Saving…',
+  'mode.note': 'The mode determines which data you can access. The Student dashboard cannot open UMKM data and vice versa — the restriction is enforced on the server.',
+  'footer.company': 'Company',
+  'footer.help': 'Help',
+  'footer.legal': 'Legal',
 };
 export default en;

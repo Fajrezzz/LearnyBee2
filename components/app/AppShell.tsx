@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
-import { createClient } from '@/lib/supabase/client';
+import { clearSessionPreference, createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import type { Profile } from '@/lib/types';
 
@@ -82,6 +82,7 @@ export function AppShell({
     setSigningOut(true);
     const supabase = createClient();
     await supabase.auth.signOut();
+    clearSessionPreference();
     router.push('/login');
     router.refresh();
   }

@@ -60,22 +60,34 @@ Setelah masuk: `/app/select-mode`.
 
 Mode Pelajar: `/app/student` (+ `learn`, `learn/[level]`,
 `learn/[level]/[subject]`, `learn/[level]/[subject]/[chapter]/[lesson]`,
-`learn/kuliah`, `learn/kuliah/[major]`, `summarize`, `quiz`, `planner`, `focus`,
-`tutor`, `games`, `tryout`, `utbk`).
+`learn/kuliah`, `learn/kuliah/[major]`,
+`learn/kuliah/[major]/[semester]/[course]/[chapter]`, `summarize`, `quiz`,
+`planner`, `focus`, `tutor`, `games`, `tryout`, `utbk`).
 
 Mode UMKM: `/app/umkm` (+ `ledger`, `hpp`, `ideas`, `ideas/[slug]`, `tips`).
 
 Bersama: `/app/business-academy` (+ `[slug]`, 11 bab), `/app/settings`.
 
+SEO / mesin pencari: `/sitemap.xml`, `/robots.txt`, dan `/manifest.webmanifest`
+dihasilkan dari `app/sitemap.ts`, `app/robots.ts`, dan `app/manifest.ts`. Setiap
+halaman publik menetapkan canonical URL-nya sendiri lewat `pageMetadata()` di
+`lib/seo.ts`; area `/app` dan `/api` tidak diindeks.
+
 ## Keamanan mode
 
+- `middleware.ts` menyegarkan sesi Supabase pada setiap navigasi (token akses
+  berumur 1 jam) dan mengalihkan `/app/*` tanpa sesi ke `/login` sebelum
+  halaman dirender, sehingga pengguna tidak ter-logout diam-diam.
 - `requireMode('student' | 'umkm')` di `lib/auth.ts` mengalihkan permintaan ke
   `/app/select-mode` bila mode aktif berbeda — pembatasan di server, bukan
   sekadar menyembunyikan menu.
 - Setiap login diarahkan ke halaman pemilihan mode; mode terakhir hanya menjadi
   saran.
-- Perpindahan mode hanya dapat dilakukan dari **Pengaturan** melalui dialog
-  konfirmasi.
+- Berpindah ke mode lain selalu melalui dialog konfirmasi. Bila sebuah halaman
+  mode lain dibuka (`?need=`), halaman pemilihan mode menampilkan penjelasan dan
+  meminta konfirmasi sebelum berpindah; jalur utama tetap dari **Pengaturan**.
+- Opsi "Ingat sesi login" benar-benar berlaku: bila tidak dicentang, cookie sesi
+  ditulis tanpa masa berlaku sehingga berakhir saat peramban ditutup.
 - Semua tabel data memakai Row Level Security yang mengikat baris ke `auth.uid()`;
   `contact_messages` hanya mengizinkan INSERT publik.
 
@@ -85,6 +97,10 @@ Bersama: `/app/business-academy` (+ `[slug]`, 11 bab), `/app/settings`.
 `summaries`, `planner_tasks`, `focus_sessions`, `ledger_entries`,
 `tryout_attempts`, `academy_progress`, `idea_favorites`, `hpp_calculations`,
 `game_scores`, `ai_conversations`, `contact_messages`.
+
+Definisi lengkap (kolom, constraint, indeks, RLS policy, trigger
+`handle_new_user`) didokumentasikan di `supabase/migrations/0001_init.sql` dan
+ditulis idempoten sehingga aman diterapkan ulang.
 
 ## Batasan yang diungkapkan terbuka
 
@@ -96,3 +112,8 @@ Bersama: `/app/business-academy` (+ `[slug]`, 11 bab), `/app/settings`.
 - Analisis UTBK hanyalah latihan dan bukan prediksi nilai UTBK resmi.
 - Tidak ada mode offline; aplikasi memerlukan koneksi internet.
 - Data contoh di halaman preview selalu diberi label "Contoh Tampilan".
+- Panduan bab kuliah (`learn/kuliah/[major]/...`) adalah kerangka belajar
+  (ringkasan, aktivitas, daftar periksa) yang dihasilkan dari nama mata kuliah
+  dan topik bab — bukan silabus atau materi resmi kampus.
+- Statistik di hero landing dihitung dari berkas konten (32 materi kurikulum,
+  6 subtes UTBK, 11 bab Business Academy), bukan angka pemasaran tetap.

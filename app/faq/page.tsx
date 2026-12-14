@@ -6,11 +6,9 @@ import { Card } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Badges';
 import { FaqList } from '@/components/marketing/FaqList';
 import { FAQS, SITE } from '@/lib/site';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Pertanyaan yang Sering Diajukan',
-  description: 'Jawaban atas pertanyaan umum tentang akun, mode Pelajar dan UMKM, fitur AI, keamanan data, dan bahasa di LearnyBee.',
-};
+export const metadata: Metadata = pageMetadata({ title: 'Pertanyaan yang Sering Diajukan', description: 'Jawaban atas pertanyaan umum tentang akun, mode Pelajar dan UMKM, fitur AI, keamanan data, dan bahasa di LearnyBee.', path: '/faq' });
 
 export default function FaqPage() {
   return (

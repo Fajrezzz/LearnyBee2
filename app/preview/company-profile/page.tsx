@@ -5,8 +5,9 @@ import { Building2, HeartHandshake, MapPin, ShieldCheck, Target } from 'lucide-r
 import { PreviewShell } from '@/components/marketing/PreviewShell';
 import { Card } from '@/components/ui/Card';
 import { FOUNDERS, SITE } from '@/lib/site';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = { title: 'Preview Profil Perusahaan' };
+export const metadata: Metadata = pageMetadata({ title: 'Preview Profil Perusahaan', path: '/preview/company-profile' });
 
 export default function PreviewCompanyPage() {
   return (

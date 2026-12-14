@@ -106,6 +106,16 @@ const id = {
   'footer.founders': 'Profil Pendiri',
   'dict.ai': 'AI',
   'ai.unavailable': 'Fitur AI belum aktif karena kunci API belum dikonfigurasi. Hasil di bawah dibuat dengan ringkas otomatis (ekstraktif), bukan AI generatif.',
+  'mode.step': 'Langkah terakhir',
+  'mode.switchStep': 'Konfirmasi pergantian mode',
+  'mode.pick': 'Pilih mode ini',
+  'mode.picked': 'Dipilih',
+  'mode.continue': 'Lanjutkan ke dashboard',
+  'mode.saving': 'Menyimpan…',
+  'mode.note': 'Mode menentukan data yang dapat kamu akses. Dashboard Pelajar tidak dapat membuka data UMKM, dan sebaliknya — pembatasan dilakukan di server.',
+  'footer.company': 'Perusahaan',
+  'footer.help': 'Bantuan',
+  'footer.legal': 'Legal',
 };
 
 export default id;

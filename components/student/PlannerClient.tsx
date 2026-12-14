@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarDays, Check, Clock, Plus, Trash2, Pencil, Bell, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, Check, Plus, Trash2, Pencil, Bell, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';

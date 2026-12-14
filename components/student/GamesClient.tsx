@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Gamepad2, Trophy, RotateCcw, Zap, Sparkles, Clock } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
@@ -110,6 +110,7 @@ function FastGuess({
   const [feedback, setFeedback] = useState<'correct' | 'wrong' | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const persistingRef = useRef(false);
 
   useEffect(() => {
     if (stage !== 'playing') return;
@@ -122,7 +123,7 @@ function FastGuess({
   }, [stage, timeLeft]);
 
   useEffect(() => {
-    if (stage === 'done' && !saved) void persist();
+    if (stage === 'done' && !saved && !persistingRef.current) void persist();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage]);
 
@@ -131,11 +132,15 @@ function FastGuess({
   }, [index, deck.length, stage]);
 
   async function persist() {
+    // StrictMode may run the effect twice before `saved` flips; guard the insert.
+    if (persistingRef.current) return;
+    persistingRef.current = true;
     setSaving(true);
     const supabase = createClient();
     const { data: userData } = await supabase.auth.getUser();
     if (!userData.user) {
       onError('Sesi berakhir. Silakan masuk kembali.');
+      persistingRef.current = false;
       setSaving(false);
       return;
     }
@@ -147,6 +152,7 @@ function FastGuess({
       .maybeSingle();
     if (error) {
       onError(`Gagal menyimpan skor: ${error.message}`);
+      persistingRef.current = false;
       setSaving(false);
       return;
     }
@@ -154,6 +160,7 @@ function FastGuess({
     onSaved({ game: 'tebak-cepat', score, xp, created_at: data?.created_at ?? new Date().toISOString() });
     setSaved(true);
     setSaving(false);
+    persistingRef.current = false;
   }
 
   function check() {
@@ -190,6 +197,7 @@ function FastGuess({
             setScore(0);
             setTimeLeft(60);
             setSaved(false);
+            persistingRef.current = false;
             setStage('playing');
           }}
         >
@@ -211,6 +219,7 @@ function FastGuess({
           onClick={() => {
             setStage('idle');
             setSaved(false);
+            persistingRef.current = false;
           }}
         >
           <RotateCcw className="h-4 w-4" aria-hidden /> Main lagi
@@ -274,6 +283,7 @@ function MatchCards({
   const [moves, setMoves] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const persistingRef = useRef(false);
   const done = matched.length === pairs.length;
 
   useEffect(() => {
@@ -292,11 +302,13 @@ function MatchCards({
   }, [flipped, cards]);
 
   useEffect(() => {
-    if (done && !saved) void persist();
+    if (done && !saved && !persistingRef.current) void persist();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done]);
 
   async function persist() {
+    if (persistingRef.current) return;
+    persistingRef.current = true;
     setSaving(true);
     const score = Math.max(10, pairs.length * 20 - moves * 2);
     const xp = Math.max(5, Math.round(score / 6));
@@ -304,6 +316,7 @@ function MatchCards({
     const { data: userData } = await supabase.auth.getUser();
     if (!userData.user) {
       onError('Sesi berakhir. Silakan masuk kembali.');
+      persistingRef.current = false;
       setSaving(false);
       return;
     }
@@ -314,6 +327,7 @@ function MatchCards({
       .maybeSingle();
     if (error) {
       onError(`Gagal menyimpan skor: ${error.message}`);
+      persistingRef.current = false;
       setSaving(false);
       return;
     }
@@ -321,6 +335,7 @@ function MatchCards({
     onSaved({ game: 'pasangkan-kartu', score, xp, created_at: data?.created_at ?? new Date().toISOString() });
     setSaved(true);
     setSaving(false);
+    persistingRef.current = false;
   }
 
   return (
@@ -382,6 +397,7 @@ function MatchCards({
           setMatched([]);
           setMoves(0);
           setSaved(false);
+          persistingRef.current = false;
         }}
       >
         <RotateCcw className="h-4 w-4" aria-hidden /> Acak ulang

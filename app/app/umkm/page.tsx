@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { ArrowRight, Calculator, Lightbulb, Plus, Store, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import { requireMode } from '@/lib/auth';
@@ -8,11 +9,15 @@ import { StatCard } from '@/components/student/StatCard';
 import { LedgerChart } from '@/components/umkm/LedgerChart';
 import { BeeArt } from '@/components/marketing/BeeArt';
 import { formatDate, formatIDR } from '@/lib/utils';
+import { DEFAULT_LANG, isLang } from '@/lib/i18n/config';
 import type { LedgerEntry } from '@/lib/types';
 
 export const metadata: Metadata = { title: 'Dashboard UMKM' };
 
 export default async function UmkmDashboard() {
+  const cookieStore = await cookies();
+  const cookieLang = cookieStore.get('lb_lang')?.value;
+  const lang = isLang(cookieLang) ? cookieLang : DEFAULT_LANG;
   const { supabase, user, profile } = await requireMode('umkm');
 
   const [{ data: entries }, { data: hpp }, { data: favorites }] = await Promise.all([
@@ -108,7 +113,7 @@ export default async function UmkmDashboard() {
                     <div className="min-w-0">
                       <p className="truncate text-xs font-semibold text-purple-deep">{entry.note || entry.category}</p>
                       <p className="text-[0.65rem] text-ink/55">
-                        {entry.category} · {formatDate(entry.entry_date)}
+                        {entry.category} · {formatDate(entry.entry_date, lang)}
                       </p>
                     </div>
                     <span className={`shrink-0 text-xs font-bold ${entry.kind === 'income' ? 'text-emerald-600' : 'text-rose-500'}`}>

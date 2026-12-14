@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { Check, Filter, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, Filter, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Field, Input, Select, Textarea } from '@/components/ui/Field';
@@ -9,6 +9,7 @@ import { EmptyState, Alert } from '@/components/ui/Feedback';
 import { createClient } from '@/lib/supabase/client';
 import { ledgerSchema, zodErrors } from '@/lib/validation';
 import { formatDate, formatIDR, todayISO } from '@/lib/utils';
+import { useLanguage } from '@/lib/i18n/LanguageProvider';
 import type { LedgerEntry } from '@/lib/types';
 
 const INCOME_CATEGORIES = ['Penjualan', 'Jasa', 'Modal masuk', 'Pendapatan lain'];
@@ -32,6 +33,7 @@ const blankForm = (kind: 'income' | 'expense' = 'income'): FormState => ({
 });
 
 export function LedgerClient({ initial }: { initial: LedgerEntry[] }) {
+  const { lang } = useLanguage();
   const [entries, setEntries] = useState<LedgerEntry[]>(initial);
   const [form, setForm] = useState<FormState | null>(null);
   const [filterKind, setFilterKind] = useState<'all' | 'income' | 'expense'>('all');
@@ -211,7 +213,7 @@ export function LedgerClient({ initial }: { initial: LedgerEntry[] }) {
                 <tbody className="divide-y divide-line">
                   {filtered.map((entry) => (
                     <tr key={entry.id} className="align-middle">
-                      <td className="py-2.5 pr-2 text-xs text-ink/70">{formatDate(entry.entry_date)}</td>
+                      <td className="py-2.5 pr-2 text-xs text-ink/70">{formatDate(entry.entry_date, lang)}</td>
                       <td className="py-2.5 pr-2">
                         <span className="block text-xs font-semibold text-purple-deep">{entry.note || '—'}</span>
                         <span className={`text-[0.65rem] font-bold ${entry.kind === 'income' ? 'text-emerald-600' : 'text-rose-500'}`}>

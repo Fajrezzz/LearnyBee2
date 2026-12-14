@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, CheckCircle2, Circle, Clock } from 'lucide-react';
-import { findMajor, courseChapters, SEMESTERS } from '@/lib/content/majors';
+import { ArrowLeft, ArrowRight, CheckCircle2, Circle, Clock } from 'lucide-react';
+import { findMajor, courseChapters, courseSlug, collegeLessonId, SEMESTERS } from '@/lib/content/majors';
 import { Card } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Badges';
 import { requireMode } from '@/lib/auth';
@@ -48,6 +48,7 @@ export default async function MajorDetailPage({
             <Pill tone="honey">{major.field}</Pill>
             <h1 className="mt-3 h-serif-md">{major.name}</h1>
             <p className="mt-1 text-sm text-ink/70">Semester {activeSemester} · {courses.length} mata kuliah</p>
+            <p className="mt-0.5 text-xs text-ink/50">Klik bab untuk membuka panduan belajar singkatnya.</p>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {SEMESTERS.map((sem) => (
@@ -76,26 +77,33 @@ export default async function MajorDetailPage({
               <p className="mt-1 text-xs text-ink/60">{chapters.length} bab · contoh struktur mata kuliah</p>
               <ul className="mt-3 space-y-1.5">
                 {chapters.map((chapter) => {
-                  const id = `kuliah/${major.slug}/${activeSemester}/${course.toLowerCase().replace(/[^a-z0-9]+/g, '-')}/${chapter.slug}`;
+                  const id = collegeLessonId(major.slug, activeSemester, course, chapter.slug);
                   const isDone = done.has(id);
+                  const href = `/app/student/learn/kuliah/${major.slug}/${activeSemester}/${courseSlug(course)}/${chapter.slug}`;
                   return (
-                    <li key={chapter.slug} className="flex items-start gap-2 rounded-xl border border-line bg-white px-3 py-2.5">
-                      {isDone ? (
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" aria-label="Selesai" />
-                      ) : (
-                        <Circle className="mt-0.5 h-4 w-4 shrink-0 text-line" aria-label="Belum selesai" />
-                      )}
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-purple-deep">{chapter.title}</p>
-                        <p className="mt-0.5 text-xs leading-relaxed text-ink/65">{chapter.description}</p>
-                        <p className="mt-1 flex flex-wrap gap-1.5">
-                          {chapter.topics.map((topic) => (
-                            <span key={topic} className="rounded-full bg-lavender/70 px-2 py-0.5 text-[0.6rem] font-semibold text-purple-deep">
-                              {topic}
-                            </span>
-                          ))}
-                        </p>
-                      </div>
+                    <li key={chapter.slug}>
+                      <Link
+                        href={href}
+                        className="flex items-start gap-2 rounded-xl border border-line bg-white px-3 py-2.5 transition hover:border-purple/40 hover:bg-lavender/30"
+                      >
+                        {isDone ? (
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" aria-label="Selesai" />
+                        ) : (
+                          <Circle className="mt-0.5 h-4 w-4 shrink-0 text-line" aria-label="Belum selesai" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold text-purple-deep">{chapter.title}</p>
+                          <p className="mt-0.5 text-xs leading-relaxed text-ink/65">{chapter.description}</p>
+                          <p className="mt-1 flex flex-wrap gap-1.5">
+                            {chapter.topics.map((topic) => (
+                              <span key={topic} className="rounded-full bg-lavender/70 px-2 py-0.5 text-[0.6rem] font-semibold text-purple-deep">
+                                {topic}
+                              </span>
+                            ))}
+                          </p>
+                        </div>
+                        <ArrowRight className="mt-1 h-3.5 w-3.5 shrink-0 text-purple flip" aria-hidden />
+                      </Link>
                     </li>
                   );
                 })}

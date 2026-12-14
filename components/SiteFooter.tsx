@@ -11,7 +11,7 @@ export function SiteFooter() {
 
   const columns = [
     {
-      title: 'Perusahaan',
+      title: t('footer.company'),
       links: [
         { href: '/company', label: 'Tentang Kami' },
         { href: '/founders', label: t('footer.founders') },
@@ -20,7 +20,7 @@ export function SiteFooter() {
       ],
     },
     {
-      title: 'Bantuan',
+      title: t('footer.help'),
       links: [
         { href: '/faq', label: t('nav.faq') },
         { href: '/contact', label: t('nav.contact') },
@@ -29,7 +29,7 @@ export function SiteFooter() {
       ],
     },
     {
-      title: 'Legal',
+      title: t('footer.legal'),
       links: [
         { href: '/privacy', label: t('footer.privacy') },
         { href: '/terms', label: t('footer.terms') },

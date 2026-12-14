@@ -2,14 +2,14 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { AlertTriangle, Check, GraduationCap, Loader2, LogOut, Save, ShieldCheck, Store } from 'lucide-react';
+import { AlertTriangle, Check, GraduationCap, LogOut, Save, ShieldCheck, Store } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { Alert } from '@/components/ui/Feedback';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
-import { createClient } from '@/lib/supabase/client';
+import { clearSessionPreference, createClient } from '@/lib/supabase/client';
 import { profileSchema, zodErrors } from '@/lib/validation';
 import type { Mode, Profile } from '@/lib/types';
 
@@ -91,6 +91,7 @@ export function SettingsClient({ profile }: { profile: Profile }) {
   async function signOut() {
     const supabase = createClient();
     await supabase.auth.signOut();
+    clearSessionPreference();
     router.push('/');
     router.refresh();
   }

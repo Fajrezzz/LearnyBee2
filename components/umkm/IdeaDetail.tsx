@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Calculator, Check, ChefHat, Heart, ListChecks, Loader2, Receipt, Sparkles, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft, ArrowRight, Calculator, Check, ChefHat, Heart, ListChecks, Receipt, Sparkles, X } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Field';
@@ -26,6 +27,7 @@ export function IdeaDetail({
   hppPerUnit: number;
   suggestedPrice: number;
 }) {
+  const router = useRouter();
   const [fav, setFav] = useState(isFavorite);
   const [ledgerOpen, setLedgerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -83,6 +85,8 @@ export function IdeaDetail({
     }
     setLedgerOpen(false);
     setNote({ tone: 'success', text: `Belanja "${form.note}" tersimpan di Pembukuan (${formatIDR(Number(form.amount))}).` });
+    // Keep the ledger/dashboard server components in sync with the new entry.
+    router.refresh();
   }
 
   return (

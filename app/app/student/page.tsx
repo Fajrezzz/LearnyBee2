@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -21,11 +22,15 @@ import { BeeArt } from '@/components/marketing/BeeArt';
 import { summarize } from '@/lib/progress';
 import { ACTIVITY_LABEL } from '@/lib/activity';
 import { formatDate } from '@/lib/utils';
+import { DEFAULT_LANG, isLang } from '@/lib/i18n/config';
 
 export const metadata: Metadata = { title: 'Dashboard Pelajar' };
 
 export default async function StudentDashboard() {
   const { supabase, user, profile } = await requireMode('student');
+  const cookieStore = await cookies();
+  const cookieLang = cookieStore.get('lb_lang')?.value;
+  const lang = isLang(cookieLang) ? cookieLang : DEFAULT_LANG;
 
   const [{ data: progress }, { data: activities }, { data: focus }, { data: tasks }, { data: quizzes }] = await Promise.all([
     supabase.from('lesson_progress').select('lesson_id, completed_at').eq('user_id', user.id),
@@ -136,7 +141,7 @@ export default async function StudentDashboard() {
                   <li key={task.id} className="rounded-2xl bg-lavender/40 px-3 py-2.5">
                     <p className="text-sm font-semibold text-purple-deep">{task.title}</p>
                     <p className="mt-0.5 text-xs text-ink/65">
-                      {formatDate(task.due_date)}
+                      {formatDate(task.due_date, lang)}
                       {task.start_time ? ` · ${String(task.start_time).slice(0, 5)}` : ''} · {task.duration_minutes} menit
                     </p>
                   </li>
@@ -175,7 +180,7 @@ export default async function StudentDashboard() {
                   <p className="truncate text-sm font-semibold text-purple-deep">{item.title}</p>
                   <p className="mt-0.5 text-xs text-ink/60">
                     {ACTIVITY_LABEL[item.kind as keyof typeof ACTIVITY_LABEL] ?? item.kind}
-                    {item.detail ? ` · ${item.detail}` : ''} · {formatDate(item.created_at)}
+                    {item.detail ? ` · ${item.detail}` : ''} · {formatDate(item.created_at, lang)}
                   </p>
                 </div>
                 <span className="shrink-0 rounded-full bg-honey/30 px-2.5 py-1 text-[0.65rem] font-bold text-[#7a5a00]">+{item.xp} XP</span>

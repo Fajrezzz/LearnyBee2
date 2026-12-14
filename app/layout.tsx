@@ -21,7 +21,8 @@ export const metadata: Metadata = {
   },
   icons: { icon: '/icon.svg' },
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://learnybee2.vercel.app'),
-  alternates: { canonical: '/' },
+  // Canonical URLs are declared per page (see lib/seo.ts) so child routes do
+  // not inherit the home page's canonical.
 };
 
 export const viewport: Viewport = {

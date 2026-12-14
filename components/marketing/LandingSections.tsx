@@ -15,13 +15,15 @@ import {
   Store,
   Calculator,
   Wallet,
-  Video,
 } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n/LanguageProvider';
 import { Card, SectionHeading } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Badges';
 import { BeeArt, HoneyUnderline, Sparkle } from '@/components/marketing/BeeArt';
 import { FAQS } from '@/lib/site';
+import { allLessons } from '@/lib/content/curriculum';
+import { ACADEMY } from '@/lib/content/academy';
+import { UTBK_SUBTESTS } from '@/lib/content/tryout';
 
 export function Hero() {
   const { t } = useLanguage();
@@ -63,9 +65,11 @@ export function Hero() {
           </div>
           <dl className="mt-9 grid max-w-lg grid-cols-3 gap-4">
             {[
-              { value: '48+', label: t('hero.stat1') },
-              { value: '6', label: t('hero.stat2') },
-              { value: '11', label: t('hero.stat3') },
+              // Counts are derived from the actual content files so the hero
+              // never claims more material than the platform ships with.
+              { value: String(allLessons().length), label: t('hero.stat1') },
+              { value: String(UTBK_SUBTESTS.length), label: t('hero.stat2') },
+              { value: String(ACADEMY.length), label: t('hero.stat3') },
             ].map((stat) => (
               <div key={stat.label}>
                 <dt className="font-serif text-2xl font-semibold text-purple-deep sm:text-3xl">{stat.value}</dt>

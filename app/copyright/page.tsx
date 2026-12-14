@@ -4,11 +4,9 @@ import { PublicShell, PageHeader } from '@/components/PublicShell';
 import { Card } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Badges';
 import { SITE } from '@/lib/site';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Hak Cipta & HKI',
-  description: 'Informasi kepemilikan hak cipta LearnyBee: merek, maskot, materi kurikulum, kode aplikasi, serta izin penggunaan dan pelaporan pelanggaran.',
-};
+export const metadata: Metadata = pageMetadata({ title: 'Hak Cipta & HKI', description: 'Informasi kepemilikan hak cipta LearnyBee: merek, maskot, materi kurikulum, kode aplikasi, serta izin penggunaan dan pelaporan pelanggaran.', path: '/copyright' });
 
 const OWNED = [
   { title: 'Merek dan identitas', text: 'Nama “LearnyBee”, slogan “From learning to doing.”, logotype, palet warna, dan maskot lebah.' },

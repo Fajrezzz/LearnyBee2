@@ -6,11 +6,9 @@ import { PublicShell, PageHeader } from '@/components/PublicShell';
 import { Card } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Badges';
 import { FOUNDERS } from '@/lib/site';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Profil Pendiri',
-  description: 'Lima pendiri LearnyBee: CEO beserta manajer keuangan, pemasaran, sumber daya manusia, dan operasional.',
-};
+export const metadata: Metadata = pageMetadata({ title: 'Profil Pendiri', description: 'Lima pendiri LearnyBee: CEO beserta manajer keuangan, pemasaran, sumber daya manusia, dan operasional.', path: '/founders' });
 
 export default function FoundersPage() {
   return (

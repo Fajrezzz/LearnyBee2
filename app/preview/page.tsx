@@ -6,11 +6,9 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { Card } from '@/components/ui/Card';
 import { Pill } from '@/components/ui/Badges';
 import { getSessionUser } from '@/lib/supabase/server';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Preview Publik',
-  description: 'Lihat contoh tampilan dashboard pelajar, dashboard UMKM, Business Academy, dan profil perusahaan tanpa membuat akun.',
-};
+export const metadata: Metadata = pageMetadata({ title: 'Preview Publik', description: 'Lihat contoh tampilan dashboard pelajar, dashboard UMKM, Business Academy, dan profil perusahaan tanpa membuat akun.', path: '/preview' });
 
 const PREVIEWS = [
   {
