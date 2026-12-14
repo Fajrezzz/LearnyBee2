@@ -14,8 +14,15 @@ export type AiResult<T> = { ok: true; data: T; model: string } | { ok: false; re
 type Provider = 'gemini' | 'openai';
 
 const GEMINI_DEFAULT_BASE = 'https://generativelanguage.googleapis.com/v1beta';
-// 2.5 Flash-Lite / Flash are widely available on the free tier; override with GEMINI_MODEL.
-const GEMINI_DEFAULT_MODEL = 'gemini-2.5-flash-lite';
+// Free-tier friendly default. Google mulai membatasi model 2.5 untuk project baru,
+// jadi bila model utama tidak tersedia kita coba model gratis lain secara berurutan.
+const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_FALLBACK_MODELS = [
+  'gemini-3.8-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-flash-latest',
+];
 
 function geminiKey() {
   return process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
@@ -48,6 +55,12 @@ export function configuredModel(): string {
   return 'ringkas-ekstraktif-v1';
 }
 
+/** Urutan model Gemini yang dicoba: GEMINI_MODEL (bila diisi) atau default + fallback. */
+export function geminiModelCandidates(): string[] {
+  if (process.env.GEMINI_MODEL) return [process.env.GEMINI_MODEL];
+  return [GEMINI_DEFAULT_MODEL, ...GEMINI_FALLBACK_MODELS];
+}
+
 export function modeInfo() {
   const provider = activeProvider();
   if (!provider) {
@@ -70,7 +83,7 @@ export async function callChat(
   try {
     const result =
       provider === 'gemini'
-        ? await callGemini({ messages, model, opts, signal: controller.signal })
+        ? await callGemini({ messages, models: geminiModelCandidates(), opts, signal: controller.signal })
         : await callOpenAiCompatible({ messages, model, opts, signal: controller.signal });
     return result;
   } catch (error) {
@@ -85,6 +98,34 @@ export async function callChat(
 }
 
 async function callGemini({
+  messages,
+  models,
+  opts,
+  signal,
+}: {
+  messages: ChatMessage[];
+  models: string[];
+  opts: { json?: boolean; temperature?: number; maxTokens?: number };
+  signal: AbortSignal;
+}): Promise<AiResult<string>> {
+  let last: AiResult<string> = { ok: false, reason: 'error', message: 'Tidak ada model Gemini yang tersedia.' };
+  for (const model of models) {
+    const attempt = await callGeminiModel({ messages, model, opts, signal });
+    if (attempt.ok) return attempt;
+    last = attempt;
+    // Hanya lanjut ke model berikutnya bila model tidak dikenal/tidak tersedia.
+    // Error lain (kuota, kunci salah, jaringan) langsung dikembalikan.
+    if (!isModelUnavailable(attempt)) return attempt;
+  }
+  return last;
+}
+
+function isModelUnavailable(result: AiResult<string>): boolean {
+  if (result.ok) return false;
+  return /model/i.test(result.message) && /(not found|not supported|tidak ditemukan|404|is not found|unknown name|not available|deprecated|no longer)/i.test(result.message);
+}
+
+async function callGeminiModel({
   messages,
   model,
   opts,
